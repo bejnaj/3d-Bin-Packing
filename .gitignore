@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+IR-BPP/dataset/
+IR-BPP/models/
+IR-BPP/logs/
+resultados/
+.ipynb_checkpoints/

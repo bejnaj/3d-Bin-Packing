@@ -1,0 +1,182 @@
+"""Evalua IR-BPP con y sin A5 ("probar antes de soltar") en las mismas secuencias.
+
+Uso (desde la raiz de este repositorio, con el entorno conda activo):
+
+  # IR-BPP original, 20 secuencias de prueba
+  python evaluate_a5.py --k 1 --episodes 20 \
+      --locmodel IR-BPP/models/kitchen.pt --dataset kitchen
+
+  # A5 con 5 candidatos y regla de mapa de alturas
+  python evaluate_a5.py --k 5 --value heightmap --episodes 200 \
+      --locmodel IR-BPP/models/kitchen.pt --dataset kitchen
+
+  # Prueba de sanidad: k=1 pero simulando y restaurando (debe igualar a k=1)
+  python evaluate_a5.py --k 1 --force-trial --episodes 20 ...
+
+Los argumentos de IR-BPP (--dataset, --locmodel, --device, --resolutionA, ...)
+se pasan igual que en su main.py. Los de A5 son los de este archivo.
+Resultados: carpeta resultados/<nombre>/ con episodios.csv y resumen.json.
+"""
+
+import argparse
+import csv
+import json
+import os
+import sys
+import time
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+IRBPP_DIR = os.path.join(ROOT, "IR-BPP")
+
+
+def parse_a5_args():
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--k", type=int, default=1, help="Candidatos a probar (1 = IR-BPP original)")
+    parser.add_argument("--rank", choices=["q", "height"], default="q",
+                        help="Como elegir los K candidatos: por Q de la red o por altura (baseline simple)")
+    parser.add_argument("--value", choices=["none", "heightmap", "q"], default="heightmap",
+                        help="Como puntuar el contenedor resultante")
+    parser.add_argument("--beta", type=float, default=1.0, help="Peso de la rugosidad en --value heightmap")
+    parser.add_argument("--samples", type=int, default=3, help="Objetos al azar para --value q")
+    parser.add_argument("--force-trial", action="store_true",
+                        help="Simular y restaurar aunque k=1 (prueba de sanidad)")
+    parser.add_argument("--episodes", type=int, default=20, help="Cuantas secuencias de prueba evaluar")
+    parser.add_argument("--start-index", type=int, default=1,
+                        help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
+    parser.add_argument("--name", type=str, default=None, help="Nombre de la corrida (carpeta de resultados)")
+    parser.add_argument("--a5-seed", type=int, default=0, help="Semilla para el muestreo de --value q")
+    a5_args, rest = parser.parse_known_args()
+    return a5_args, rest
+
+
+def main():
+    a5_args, rest = parse_a5_args()
+
+    # IR-BPP usa rutas relativas (./dataset, ./logs) e imports locales.
+    os.chdir(IRBPP_DIR)
+    sys.path.insert(0, IRBPP_DIR)
+    sys.path.insert(0, ROOT)
+    sys.argv = [sys.argv[0]] + rest + ["--evaluate"]
+
+    import gym
+    import torch
+    from agent import Agent
+    from arguments import get_args
+    from tools import get_mask_from_state, registration_envs
+
+    from a5.lookahead import choose_action
+
+    registration_envs()
+    args = get_args()
+
+    # El codigo publico de IR-BPP lee estos atributos pero arguments.py no los
+    # define (KeyError al crear el entorno). Valores por defecto equivalentes a
+    # la evaluacion original: simulacion global y mascara no elementwise.
+    if not hasattr(args, "only_simulate_current"):
+        args.only_simulate_current = False
+    if not hasattr(args, "elementWise"):
+        args.elementWise = False
+
+    if torch.cuda.is_available() and not args.disable_cuda:
+        args.device = torch.device("cuda:{}".format(args.device))
+        torch.cuda.set_device(args.device)
+    else:
+        args.device = torch.device("cpu")
+    torch.set_num_threads(1)
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+
+    if args.hierachical or args.bufferSize > 1:
+        raise SystemExit("A5 solo esta implementado para el caso online (bufferSize 1).")
+    if args.locmodel is None:
+        raise SystemExit("Falta --locmodel (ruta al modelo preentrenado).")
+    if args.non_blocking:
+        raise SystemExit("Desactiva --non_blocking para evaluar A5.")
+
+    env = gym.make(args.envName, args=args)
+    args.action_space = env.action_space.n
+    args.level = "location"
+    args.model = args.locmodel
+    dqn = Agent(args)
+    dqn.online_net.eval()
+
+    cfg = {
+        "k": a5_args.k,
+        "rank": a5_args.rank,
+        "value": a5_args.value,
+        "beta": a5_args.beta,
+        "samples": a5_args.samples,
+        "force_trial": a5_args.force_trial,
+    }
+    rng = np.random.RandomState(a5_args.a5_seed)
+
+    name = a5_args.name or "{}_k{}_{}_{}{}".format(
+        args.dataset, a5_args.k, a5_args.rank, a5_args.value,
+        "_trial" if a5_args.force_trial else "")
+    out_dir = os.path.join(ROOT, "resultados", name)
+    os.makedirs(out_dir, exist_ok=True)
+
+    rows = []
+    t_all = time.perf_counter()
+    for ep in range(a5_args.episodes):
+        seq = a5_args.start_index + ep
+        state = env.reset(index=seq)
+        done, reward_sum, steps = False, 0.0, 0
+        stats = {}
+        decision_times = []
+        while not done:
+            state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
+            mask = get_mask_from_state(state_t, args, args.bufferSize)
+            t0 = time.perf_counter()
+            action = choose_action(env, dqn, state_t, mask, args, cfg, rng, stats)
+            decision_times.append(time.perf_counter() - t0)
+            state, reward, done, _ = env.step(action)
+            reward_sum += reward
+            steps += 1
+
+        ratio = env.unwrapped.get_ratio()
+        rows.append({
+            "secuencia": seq,
+            "utilizacion": ratio,
+            "objetos": steps,
+            "recompensa": reward_sum,
+            "seg_por_decision": float(np.mean(decision_times)) if decision_times else 0.0,
+            "pruebas": stats.get("trials", 0),
+            "cambios_vs_irbpp": stats.get("changed", 0),
+        })
+        print("[{}/{}] secuencia {}  utilizacion {:.4f}  objetos {}  {:.3f} s/decision".format(
+            ep + 1, a5_args.episodes, seq, ratio, steps, rows[-1]["seg_por_decision"]))
+
+    env.close()
+
+    with open(os.path.join(out_dir, "episodios.csv"), "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    util = np.array([r["utilizacion"] for r in rows])
+    summary = {
+        "dataset": args.dataset,
+        "modelo": args.locmodel,
+        "a5": cfg,
+        "episodios": len(rows),
+        "secuencias": [a5_args.start_index, a5_args.start_index + len(rows) - 1],
+        "utilizacion_media": float(util.mean()),
+        "utilizacion_desv": float(util.std(ddof=1)) if len(util) > 1 else 0.0,
+        "error_estandar": float(util.std(ddof=1) / np.sqrt(len(util))) if len(util) > 1 else 0.0,
+        "seg_por_decision_media": float(np.mean([r["seg_por_decision"] for r in rows])),
+        "tiempo_total_seg": time.perf_counter() - t_all,
+    }
+    with open(os.path.join(out_dir, "resumen.json"), "w") as f:
+        json.dump(summary, f, indent=2, ensure_ascii=False)
+
+    print("\nUtilizacion media: {:.4f} (+- {:.4f} error estandar) en {} secuencias".format(
+        summary["utilizacion_media"], summary["error_estandar"], summary["episodios"]))
+    print("Tiempo medio por decision: {:.3f} s".format(summary["seg_por_decision_media"]))
+    print("Resultados en {}".format(out_dir))
+
+
+if __name__ == "__main__":
+    main()
