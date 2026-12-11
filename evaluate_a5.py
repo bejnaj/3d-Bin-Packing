@@ -54,6 +54,15 @@ def parse_a5_args():
 def main():
     a5_args, rest = parse_a5_args()
 
+    # Las rutas de modelos se leen desde la carpeta donde se corre el comando,
+    # antes de cambiarse a IR-BPP/ (si no, "IR-BPP/models/x.pt" no se encuentra).
+    for i, a in enumerate(rest):
+        for flag in ("--locmodel", "--ordmodel"):
+            if a == flag and i + 1 < len(rest):
+                rest[i + 1] = os.path.abspath(rest[i + 1])
+            elif a.startswith(flag + "="):
+                rest[i] = flag + "=" + os.path.abspath(a.split("=", 1)[1])
+
     # IR-BPP usa rutas relativas (./dataset, ./logs) e imports locales.
     os.chdir(IRBPP_DIR)
     sys.path.insert(0, IRBPP_DIR)
