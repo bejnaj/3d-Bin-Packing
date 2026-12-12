@@ -47,6 +47,8 @@ def parse_a5_args():
                         help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
     parser.add_argument("--name", type=str, default=None, help="Nombre de la corrida (carpeta de resultados)")
     parser.add_argument("--a5-seed", type=int, default=0, help="Semilla para el muestreo de --value q")
+    parser.add_argument("--keep-physics", action="store_true",
+                        help="No reiniciar PyBullet entre secuencias (comportamiento original de IR-BPP)")
     a5_args, rest = parser.parse_known_args()
     return a5_args, rest
 
@@ -131,6 +133,13 @@ def main():
     t_all = time.perf_counter()
     for ep in range(a5_args.episodes):
         seq = a5_args.start_index + ep
+        # La fisica es caotica: el estado interno que dejan las secuencias anteriores
+        # cambia el resultado (secuencia 11: 50,3 % tras las 1-10, 44,1 % sola).
+        # Reiniciar PyBullet hace que cada secuencia de lo mismo sin importar el orden.
+        base = env.unwrapped
+        if not a5_args.keep_physics and base.interface is not None:
+            base.interface.close()
+            base.interface = None
         state = env.reset(index=seq)
         done, reward_sum, steps = False, 0.0, 0
         stats = {}
@@ -170,6 +179,7 @@ def main():
         "dataset": args.dataset,
         "modelo": args.locmodel,
         "a5": cfg,
+        "reinicia_fisica_por_secuencia": not a5_args.keep_physics,
         "episodios": len(rows),
         "secuencias": [a5_args.start_index, a5_args.start_index + len(rows) - 1],
         "utilizacion_media": float(util.mean()),
