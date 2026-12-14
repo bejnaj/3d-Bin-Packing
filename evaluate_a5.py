@@ -49,6 +49,16 @@ def parse_a5_args():
     parser.add_argument("--a5-seed", type=int, default=0, help="Semilla para el muestreo de --value q")
     parser.add_argument("--keep-physics", action="store_true",
                         help="No reiniciar PyBullet entre secuencias (comportamiento original de IR-BPP)")
+    parser.add_argument("--perturb", type=float, default=0.0,
+                        help="Mover el primer objeto de cada secuencia hasta esta distancia (m) en x e y, "
+                             "para medir cuanto cambia el resultado por diferencias minimas (0 = sin cambio)")
+    parser.add_argument("--perturb-seed", type=int, default=0, help="Semilla de --perturb")
+    parser.add_argument("--log-trials", action="store_true",
+                        help="Guardar cada prueba (estado, candidato, resultado) en resultados/<nombre>/pruebas/, "
+                             "datos para entrenar B2")
+    parser.add_argument("--log-random", type=int, default=0,
+                        help="Con --log-trials: pruebas extra con N candidatos al azar fuera de los K, solo para "
+                             "registrar casos malos (nunca se eligen; cuestan tiempo de simulacion)")
     a5_args, rest = parser.parse_known_args()
     return a5_args, rest
 
@@ -120,6 +130,7 @@ def main():
         "beta": a5_args.beta,
         "samples": a5_args.samples,
         "force_trial": a5_args.force_trial,
+        "log_random": a5_args.log_random if a5_args.log_trials else 0,
     }
     rng = np.random.RandomState(a5_args.a5_seed)
 
@@ -128,6 +139,31 @@ def main():
         "_trial" if a5_args.force_trial else "")
     out_dir = os.path.join(ROOT, "resultados", name)
     os.makedirs(out_dir, exist_ok=True)
+
+    # Ruido de medicion: un desplazamiento minimo del primer objeto de cada secuencia.
+    # Si el resultado cambia mucho, la fisica amplifica diferencias minimas.
+    perturb_state = {"pendiente": False}
+    if a5_args.perturb > 0:
+        from environment.physics0.Interface import Interface
+        perturb_rng = np.random.RandomState(a5_args.perturb_seed)
+        original_add = Interface.addObject
+
+        def add_perturbed(self, name, targetFLB=[0.0, 0.0, 0.0], *a, **kw):
+            if perturb_state["pendiente"]:
+                perturb_state["pendiente"] = False
+                targetFLB = np.array(targetFLB, dtype=float).copy()
+                targetFLB[:2] += perturb_rng.uniform(-a5_args.perturb, a5_args.perturb, size=2)
+            return original_add(self, name, targetFLB, *a, **kw)
+
+        Interface.addObject = add_perturbed
+
+    trials_dir = os.path.join(out_dir, "pruebas")
+    if a5_args.log_trials:
+        import gzip
+        import pickle
+        os.makedirs(trials_dir, exist_ok=True)
+    # Generador aparte para elegir los candidatos al azar: no altera el de --value q.
+    log_rng = np.random.RandomState(a5_args.a5_seed + 12345)
 
     rows = []
     t_all = time.perf_counter()
@@ -141,20 +177,27 @@ def main():
             base.interface.close()
             base.interface = None
         state = env.reset(index=seq)
+        perturb_state["pendiente"] = a5_args.perturb > 0
         done, reward_sum, steps = False, 0.0, 0
         stats = {}
         decision_times = []
+        trial_log = [] if a5_args.log_trials else None
         while not done:
             state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
             mask = get_mask_from_state(state_t, args, args.bufferSize)
             t0 = time.perf_counter()
-            action = choose_action(env, dqn, state_t, mask, args, cfg, rng, stats)
+            action = choose_action(env, dqn, state_t, mask, args, cfg, rng, stats,
+                                   log=trial_log, log_rng=log_rng)
             decision_times.append(time.perf_counter() - t0)
             state, reward, done, _ = env.step(action)
             reward_sum += reward
             steps += 1
 
         ratio = env.unwrapped.get_ratio()
+        if trial_log is not None:
+            with gzip.open(os.path.join(trials_dir, "seq_{:04d}.pkl.gz".format(seq)), "wb") as f:
+                pickle.dump({"secuencia": seq, "dataset": args.dataset, "config": cfg,
+                             "utilizacion_final": ratio, "decisiones": trial_log}, f)
         rows.append({
             "secuencia": seq,
             "utilizacion": ratio,
@@ -162,6 +205,7 @@ def main():
             "recompensa": reward_sum,
             "seg_por_decision": float(np.mean(decision_times)) if decision_times else 0.0,
             "pruebas": stats.get("trials", 0),
+            "pruebas_extra": stats.get("extra_trials", 0),
             "cambios_vs_irbpp": stats.get("changed", 0),
         })
         print("[{}/{}] secuencia {}  utilizacion {:.4f}  objetos {}  {:.3f} s/decision".format(
@@ -180,6 +224,9 @@ def main():
         "modelo": args.locmodel,
         "a5": cfg,
         "reinicia_fisica_por_secuencia": not a5_args.keep_physics,
+        "perturbacion_m": a5_args.perturb,
+        "semilla_perturbacion": a5_args.perturb_seed,
+        "registro_pruebas": a5_args.log_trials,
         "episodios": len(rows),
         "secuencias": [a5_args.start_index, a5_args.start_index + len(rows) - 1],
         "utilizacion_media": float(util.mean()),

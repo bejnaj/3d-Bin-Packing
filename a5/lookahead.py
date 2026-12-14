@@ -226,7 +226,63 @@ def sampled_q_value(env, dqn, args, rng, n_samples=3):
 # ---------------------------------------------------------------------------
 
 
-def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None):
+def _measure_trial(env, snap, action, target, reward, done, info, score, v):
+    """Lo que paso en una prueba, para entrenar B2. Solo lee, no cambia nada."""
+    env = _base_env(env)
+    rot_idx, target_flb, height = target
+    valid = bool(info.get("Valid", True)) if isinstance(info, dict) else True
+    rec = {
+        "action": int(action),
+        "rot_idx": int(rot_idx),
+        "target_x": float(target_flb[0]),
+        "target_y": float(target_flb[1]),
+        "target_z": float(height),
+        "reward": float(reward),
+        "done": bool(done),
+        "valid": valid,
+        # El objeto quedo dentro y el episodio sigue. NO es una etiqueta de
+        # estabilidad (casi siempre es True): usar new_shift_* y others_max_move.
+        "in_bin": bool(valid and not done),
+        "value": float(v),
+        "score": float(score),
+    }
+    # Cuanto se movieron los objetos que ya estaban (los empujo el nuevo?).
+    # PyBullet trabaja con la escala de IR-BPP (x100): se pasa a metros.
+    unit = float(env.interface.defaultScale[0])
+    max_move, max_turn = 0.0, 0.0
+    for body, (pos, orn, _, _) in snap["poses"].items():
+        try:
+            pos2, orn2 = p.getBasePositionAndOrientation(body)
+        except Exception:  # noqa: BLE001
+            continue
+        max_move = max(max_move, float(np.linalg.norm(np.subtract(pos2, pos))) / unit)
+        dot = min(1.0, abs(float(np.dot(orn, orn2))))
+        max_turn = max(max_turn, 2.0 * math.acos(dot))
+    rec["others_max_move"] = max_move  # metros
+    rec["others_max_turn"] = max_turn  # radianes
+    # Donde termino el objeto nuevo (si sigue en la caja).
+    new_ids = [b for b in env.interface.objs if b not in set(snap["objs"])]
+    rec["final_min"] = [math.nan] * 3
+    rec["final_max"] = [math.nan] * 3
+    rec["final_orn"] = [math.nan] * 4
+    if new_ids:
+        try:
+            lo, hi = env.interface.get_wraped_AABB(new_ids[-1], inner=False)
+            rec["final_min"] = [float(x) for x in lo]
+            rec["final_max"] = [float(x) for x in hi]
+            rec["final_orn"] = [float(x) for x in p.getBasePositionAndOrientation(new_ids[-1])[1]]
+        except Exception:  # noqa: BLE001
+            pass
+    # Cuanto se alejo el objeto nuevo de donde se solto (esquina inferior, en metros).
+    # Incluye el efecto de girar, porque se mide sobre la caja envolvente.
+    fx, fy, fz = rec["final_min"]
+    rec["new_shift_xy"] = float(math.hypot(fx - rec["target_x"], fy - rec["target_y"]))
+    rec["new_drop_z"] = float(rec["target_z"] - fz)
+    rec["heightmap_after"] = env.space.heightmapC.astype(np.float16).copy()
+    return rec
+
+
+def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, log_rng=None):
     """Devuelve el indice de candidato a ejecutar.
 
     cfg: dict con
@@ -236,6 +292,11 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None):
       beta         peso de la rugosidad en "heightmap"
       samples      objetos al azar para "q"
       force_trial  si True, simula aunque k=1 (prueba de sanidad de restore)
+      log_random   pruebas extra con candidatos al azar fuera de los K, solo para
+                   registrar (nunca se eligen); 0 = ninguna
+
+    log: si es una lista, se le agrega un registro por decision con todas sus
+         pruebas (datos para B2). Con log=None no se registra nada.
     """
     q = q_values(dqn, state, mask)
     k = int(cfg.get("k", 1))
@@ -248,15 +309,34 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None):
     if not cands:
         return best_q_action
 
+    extra = []
+    n_random = int(cfg.get("log_random", 0)) if log is not None else 0
+    if n_random > 0:
+        valid_idx = [i for i in torch.nonzero(torch.isfinite(q)).flatten().tolist() if i not in set(cands)]
+        if valid_idx:
+            pick = (log_rng or np.random).choice(len(valid_idx), size=min(n_random, len(valid_idx)), replace=False)
+            extra = [valid_idx[i] for i in pick]
+
     gamma = float(getattr(args, "discount", 0.99))
     best_action, best_score = cands[0], -math.inf
     t0 = time.perf_counter()
+    base = _base_env(env)
+    trials = []
+    if log is not None:
+        q_order = torch.argsort(q, descending=True).tolist()
+        q_rank = {a: r for r, a in enumerate(q_order)}
+        heightmap_before = base.space.heightmapC.astype(np.float16).copy()
 
-    for action in cands:
+    for action in cands + extra:
+        is_extra = action not in cands
+        if log is not None:
+            rot_idx, target_flb, coord = base.action_to_position(action)
+            target = (rot_idx, target_flb, base.space.posZmap[rot_idx, coord[0], coord[1]])
         snap = save_state(env)
         try:
             # Paso sobre el entorno base: los envoltorios de gym no deben contar las pruebas.
-            _, reward, done, info = _base_env(env).step(action)
+            _, reward, done, info = base.step(action)
+            v = 0.0
             if done:
                 # El objeto no cabe (supera la altura): termina el episodio.
                 score = -1e6 + reward
@@ -272,15 +352,35 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None):
                 else:
                     raise ValueError("value desconocido: {}".format(value_mode))
                 score = reward + gamma * v
+            if log is not None:
+                rec = _measure_trial(env, snap, action, target, reward, done, info, score, v)
+                rec["q"] = float(q[action].item())
+                rec["q_rank"] = int(q_rank[action])
+                rec["cand_height"] = float(base.candidates[action][3])
+                rec["random_extra"] = is_extra
+                trials.append(rec)
         finally:
             restore_state(env, snap)
             free_state(snap)
 
-        if score > best_score:
+        if not is_extra and score > best_score:
             best_action, best_score = action, score
+
+    if log is not None:
+        for rec in trials:
+            rec["chosen"] = rec["action"] == best_action
+        log.append({
+            "item_id": int(base.next_item_ID),
+            "step": int(base.item_idx),
+            "best_q_action": best_q_action,
+            "chosen_action": int(best_action),
+            "heightmap_before": heightmap_before,
+            "trials": trials,
+        })
 
     if stats is not None:
         stats["trials"] = stats.get("trials", 0) + len(cands)
+        stats["extra_trials"] = stats.get("extra_trials", 0) + len(extra)
         stats["search_time"] = stats.get("search_time", 0.0) + (time.perf_counter() - t0)
         stats["changed"] = stats.get("changed", 0) + int(best_action != best_q_action)
     return best_action
