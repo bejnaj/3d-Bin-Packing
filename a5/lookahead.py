@@ -12,6 +12,7 @@ Este modulo no modifica el codigo de IR-BPP; trabaja sobre el entorno
 `PackingGame` (environment/physics0/binPhy.py) y el `Agent` (agent.py).
 """
 
+import contextlib
 import copy
 import math
 import time
@@ -140,6 +141,55 @@ def free_state(snap):
             p.removeState(snap["bullet_state"])
         except Exception:  # noqa: BLE001
             pass
+
+
+# ---------------------------------------------------------------------------
+# Prueba rapida: congelar lo ya puesto y simular pocos pasos
+# ---------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def fast_trial(env, freeze=False, max_steps=0):
+    """Dentro del `with`, step() simula una version abreviada de la fisica.
+
+    freeze:    los objetos ya puestos quedan fijos (masa 0); solo se mueve el nuevo.
+    max_steps: tope de pasos de simulacion (0 = simulacion completa de IR-BPP).
+
+    Solo para pruebas: salir del `with` antes de restore_state y del soltado real.
+    """
+    interface = _base_env(env).interface
+    masses = {}
+    if freeze:
+        masses = {b: p.getDynamicsInfo(b, -1)[0] for b in interface.objs}
+        for b in masses:
+            p.changeDynamics(b, -1, mass=0.0)
+
+    def short_simulation(givenId=None, linearTol=0.001, angularTol=0.001, **_):
+        # Mismos criterios que simulateToQuasistatic, revisados cada 10 pasos.
+        n = 0
+        while n < max_steps:
+            for _i in range(min(10, max_steps - n)):
+                p.stepSimulation()
+            n += 10
+            lo, hi = interface.get_wraped_AABB(givenId)
+            mid = (np.asarray(lo) + np.asarray(hi)) / 2
+            if mid[0] <= 0 or mid[0] >= interface.bin[0] or mid[1] <= 0 \
+                    or mid[1] >= interface.bin[1] or mid[2] <= 0:
+                return True, False
+            lin, ang = p.getBaseVelocity(givenId)
+            if np.dot(lin, lin) <= linearTol ** 2 and np.dot(ang, ang) <= angularTol ** 2:
+                break
+        return True, True
+
+    if max_steps > 0:
+        interface.simulateToQuasistatic = short_simulation  # tapa el metodo de la clase
+    try:
+        yield
+    finally:
+        if max_steps > 0:
+            del interface.simulateToQuasistatic
+        for b, m in masses.items():
+            p.changeDynamics(b, -1, mass=m)
 
 
 # ---------------------------------------------------------------------------
@@ -292,6 +342,8 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, l
       beta         peso de la rugosidad en "heightmap"
       samples      objetos al azar para "q"
       force_trial  si True, simula aunque k=1 (prueba de sanidad de restore)
+      trial_freeze     si True, en la prueba los objetos ya puestos no se mueven
+      trial_max_steps  tope de pasos de fisica por prueba (0 = completa)
       log_random   pruebas extra con candidatos al azar fuera de los K, solo para
                    registrar (nunca se eligen); 0 = ninguna
 
@@ -335,7 +387,8 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, l
         snap = save_state(env)
         try:
             # Paso sobre el entorno base: los envoltorios de gym no deben contar las pruebas.
-            _, reward, done, info = base.step(action)
+            with fast_trial(env, cfg.get("trial_freeze", False), int(cfg.get("trial_max_steps", 0))):
+                _, reward, done, info = base.step(action)
             v = 0.0
             if done:
                 # El objeto no cabe (supera la altura): termina el episodio.

@@ -42,6 +42,10 @@ def parse_a5_args():
     parser.add_argument("--samples", type=int, default=3, help="Objetos al azar para --value q")
     parser.add_argument("--force-trial", action="store_true",
                         help="Simular y restaurar aunque k=1 (prueba de sanidad)")
+    parser.add_argument("--trial-freeze", action="store_true",
+                        help="Pruebas rapidas: los objetos ya puestos quedan fijos (el soltado real no cambia)")
+    parser.add_argument("--trial-max-steps", type=int, default=0,
+                        help="Pruebas rapidas: tope de pasos de fisica por prueba (0 = completa)")
     parser.add_argument("--episodes", type=int, default=20, help="Cuantas secuencias de prueba evaluar")
     parser.add_argument("--start-index", type=int, default=1,
                         help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
@@ -130,6 +134,8 @@ def main():
         "beta": a5_args.beta,
         "samples": a5_args.samples,
         "force_trial": a5_args.force_trial,
+        "trial_freeze": a5_args.trial_freeze,
+        "trial_max_steps": a5_args.trial_max_steps,
         "log_random": a5_args.log_random if a5_args.log_trials else 0,
     }
     rng = np.random.RandomState(a5_args.a5_seed)
