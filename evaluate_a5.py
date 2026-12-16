@@ -45,6 +45,8 @@ def parse_a5_args():
     parser.add_argument("--void-weight", type=float, default=0.0,
                         help="Restar a la nota de la red este peso x 10 x el hueco tapado que deja cada "
                              "candidato (geometria, sin simular). 0 = no usar")
+    parser.add_argument("--rot-avg", action="store_true",
+                        help="Promediar la nota de la red con la caja vista en 4 giros (sin simular)")
     parser.add_argument("--trial-freeze", action="store_true",
                         help="Pruebas rapidas: los objetos ya puestos quedan fijos (el soltado real no cambia)")
     parser.add_argument("--trial-max-steps", type=int, default=0,
@@ -138,6 +140,7 @@ def main():
         "samples": a5_args.samples,
         "force_trial": a5_args.force_trial,
         "void_weight": a5_args.void_weight,
+        "rot_avg": a5_args.rot_avg,
         "trial_freeze": a5_args.trial_freeze,
         "trial_max_steps": a5_args.trial_max_steps,
         "log_random": a5_args.log_random if a5_args.log_trials else 0,
@@ -217,6 +220,8 @@ def main():
             "pruebas": stats.get("trials", 0),
             "pruebas_extra": stats.get("extra_trials", 0),
             "cambios_vs_irbpp": stats.get("changed", 0),
+            # De 3 por decision: cuantos giros eligen lo mismo que la vista original.
+            "giros_de_acuerdo": stats.get("rot_agree", 0),
         })
         print("[{}/{}] secuencia {}  utilizacion {:.4f}  objetos {}  {:.3f} s/decision".format(
             ep + 1, a5_args.episodes, seq, ratio, steps, rows[-1]["seg_por_decision"]))

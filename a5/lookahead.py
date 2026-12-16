@@ -206,6 +206,49 @@ def q_values(dqn, state, mask):
     return q[0]
 
 
+def rotate_state(env, state, args):
+    """El mismo estado con la caja girada 90 grados (antihorario, visto desde arriba).
+
+    Gira el mapa de alturas y, en cada candidato, el indice de giro del objeto y la
+    celda de su esquina. Esa celda puede quedar con decimales, porque el objeto no
+    mide un multiplo exacto de resolutionA. La altura y la validez no cambian.
+    """
+    env = _base_env(env)
+    n = args.selectedAction
+    out = state.clone().reshape(-1)
+    cand = out[:n * 5].reshape(n, 5).cpu().numpy().astype(np.float64)
+    ok = cand[:, 4] > 0
+    rot = cand[:, 0].astype(int)
+    meshes = env.shapeDict[env.next_item_ID]
+    size_y = np.array([m.extents[1] for m in meshes])[rot] / env.resolutionAct
+    new = cand.copy()
+    # Orden de IR-BPP: 0, 90, 180, 270 y despues 45, 135, 225, 315 grados.
+    new[ok, 0] = (rot // 4 * 4 + (rot % 4 + 1) % 4)[ok]
+    new[ok, 1] = (env.rangeY_A - cand[:, 2] - size_y)[ok]
+    new[ok, 2] = cand[ok, 1]
+    out[:n * 5] = torch.as_tensor(new.reshape(-1), dtype=out.dtype, device=out.device)
+    side = env.space.heightmapC.shape[0]
+    hm = out[-side * side:].reshape(side, side)
+    out[-side * side:] = torch.rot90(hm, 1, (0, 1)).reshape(-1).clone()
+    return out.reshape(state.shape)
+
+
+def rotation_q_values(env, dqn, state, mask, args):
+    """Q de cada candidato con la caja vista en 4 giros: tensor (4, A).
+
+    La fila 0 es la vista original. Las 4 comparten la muestra de puntos del objeto
+    (la red la sortea una vez por pasada), asi que solo cambia el giro.
+    """
+    states = [state]
+    for _ in range(3):
+        states.append(rotate_state(env, states[-1], args))
+    with torch.no_grad():
+        q = (dqn.online_net(torch.cat(states)) * dqn.support).sum(2)
+        if mask is not None:
+            q[:, (1 - mask[0]).bool()] = -math.inf
+    return q
+
+
 def top_k_candidates(q, env, k, rank="q"):
     """Indices de los K candidatos a probar.
 
@@ -369,15 +412,26 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, l
       void_weight  si > 0, a cada Q se le resta void_weight x 10 x hueco agregado
                    (10 = escala de la recompensa), sobre todos los candidatos y sin
                    simular; con k=1 se ejecuta directamente el mejor
+      rot_avg      si True, Q = promedio de la red con la caja vista en 4 giros
+                   (0, 90, 180 y 270 grados), sin simular
       log_random   pruebas extra con candidatos al azar fuera de los K, solo para
                    registrar (nunca se eligen); 0 = ninguna
 
     log: si es una lista, se le agrega un registro por decision con todas sus
          pruebas (datos para B2). Con log=None no se registra nada.
     """
-    q = q_values(dqn, state, mask)
+    rot_avg = bool(cfg.get("rot_avg", False))
+    if rot_avg:
+        q_rot = rotation_q_values(env, dqn, state, mask, args)
+        best_q_action = int(torch.argmax(q_rot[0]).item())
+        if stats is not None:
+            picks = torch.argmax(q_rot, dim=1)
+            stats["rot_agree"] = stats.get("rot_agree", 0) + int((picks[1:] == picks[0]).sum().item())
+        q = q_rot.mean(0)
+    else:
+        q = q_values(dqn, state, mask)
+        best_q_action = int(torch.argmax(q).item())
     k = int(cfg.get("k", 1))
-    best_q_action = int(torch.argmax(q).item())
 
     void_weight = float(cfg.get("void_weight", 0.0))
     if void_weight > 0:
@@ -386,7 +440,7 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, l
         q = q - void_weight * 10.0 * torch.as_tensor(void, dtype=q.dtype, device=q.device)
 
     if k <= 1 and not cfg.get("force_trial", False):
-        action = int(torch.argmax(q).item()) if void_weight > 0 else best_q_action
+        action = int(torch.argmax(q).item()) if void_weight > 0 or rot_avg else best_q_action
         if stats is not None:
             stats["changed"] = stats.get("changed", 0) + int(action != best_q_action)
         return action
