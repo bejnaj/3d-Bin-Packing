@@ -132,7 +132,7 @@ python evaluate_a5.py --k 1 --episodes 20 --dataset kitchen \
 
 ## 10. Dónde está el resto (fuera del repositorio)
 
-- **Google Doc «G1 – Combinatoria»** (id `1PU5VBcS5j78Pk9mXzyTmJ5g2O641u_sdiqZVHAP9bX8`): pestañas Resumen (sección de Sergio), Bitácora · integrante 2 (entradas 07–10 en orden cronológico; formato Hice / Resultado / Sigue / Trabado en; en el texto usar «probar antes de soltar», no «A5»), Experimentos · integrante 2 (tabla E0–E6), Lecturas · 3d Bin Packing (fichas; los papers que no sirven se anotan con el porqué, no se borran).
+- **Google Doc «G1 – Combinatoria»** (id `1PU5VBcS5j78Pk9mXzyTmJ5g2O641u_sdiqZVHAP9bX8`): pestañas Resumen (sección de Sergio), Bitácora · integrante 2 (la más reciente arriba; solo días hábiles, sin entradas de sábado ni domingo; formato Hice / Resultado / Sigue / Trabado en; en el texto usar «probar antes de soltar», no «A5»), Experimentos · integrante 2 (tabla E0–E6), Lecturas · 3d Bin Packing (fichas; los papers que no sirven se anotan con el porqué, no se borran).
 - **Borrador del paper** (intro, estado del arte, referencias): https://claude.ai/artifact/GS95QvpNaZzYDYTiQtbaVQ — verificar autores de Ha (2017), CDRL (2022b) y OPA-Pack (2025).
 - **Síntesis de los papers:** https://claude.ai/artifact/FTNqMHJ2MwAYijcCAYEFyc
 - **Guía de factibilidad (rellenada):** https://claude.ai/artifact/22p5NT9UrJQNRF7xZSq9na — conclusión: factible si se mejora la decisión sin reentrenar.
