@@ -228,6 +228,28 @@ def top_k_candidates(q, env, k, rank="q"):
     raise ValueError("rank desconocido: {}".format(rank))
 
 
+def added_void(env, valid):
+    """Hueco tapado que agregaria cada candidato, como fraccion del contenedor.
+
+    Solo geometria (sin simular): cuanto sube el mapa de alturas al poner el objeto,
+    menos el volumen del objeto. NaN en los candidatos no validos.
+    """
+    env = _base_env(env)
+    space, item = env.space, env.next_item_ID
+    hm, step = space.heightmapC, space.stepSize
+    cell = space.resolutionH ** 2
+    item_volume = env.infoDict[item][0]["volume"]
+    out = np.full(len(valid), np.nan)
+    for i in np.flatnonzero(valid):
+        rot, lx, ly = env.candidates[i][:3].astype(int)
+        top, _, mask, _ = space.shotInfo[item][rot]
+        x, y = lx * step, ly * step
+        h = hm[x:x + top.shape[0], y:y + top.shape[1]]
+        rise = np.maximum(space.posZmap[rot, lx, ly] + top - h, 0.0) * (mask > 0)
+        out[i] = rise.sum() * cell - item_volume
+    return out / float(np.prod(env.bin_dimension))
+
+
 # ---------------------------------------------------------------------------
 # Valor del contenedor (sin conocer el siguiente objeto)
 # ---------------------------------------------------------------------------
@@ -344,6 +366,9 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, l
       force_trial  si True, simula aunque k=1 (prueba de sanidad de restore)
       trial_freeze     si True, en la prueba los objetos ya puestos no se mueven
       trial_max_steps  tope de pasos de fisica por prueba (0 = completa)
+      void_weight  si > 0, a cada Q se le resta void_weight x 10 x hueco agregado
+                   (10 = escala de la recompensa), sobre todos los candidatos y sin
+                   simular; con k=1 se ejecuta directamente el mejor
       log_random   pruebas extra con candidatos al azar fuera de los K, solo para
                    registrar (nunca se eligen); 0 = ninguna
 
@@ -354,8 +379,17 @@ def choose_action(env, dqn, state, mask, args, cfg, rng, stats=None, log=None, l
     k = int(cfg.get("k", 1))
     best_q_action = int(torch.argmax(q).item())
 
+    void_weight = float(cfg.get("void_weight", 0.0))
+    if void_weight > 0:
+        valid = torch.isfinite(q).cpu().numpy()
+        void = np.nan_to_num(added_void(env, valid))
+        q = q - void_weight * 10.0 * torch.as_tensor(void, dtype=q.dtype, device=q.device)
+
     if k <= 1 and not cfg.get("force_trial", False):
-        return best_q_action
+        action = int(torch.argmax(q).item()) if void_weight > 0 else best_q_action
+        if stats is not None:
+            stats["changed"] = stats.get("changed", 0) + int(action != best_q_action)
+        return action
 
     cands = top_k_candidates(q, env, k, cfg.get("rank", "q"))
     if not cands:

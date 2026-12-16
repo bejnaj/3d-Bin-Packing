@@ -42,6 +42,9 @@ def parse_a5_args():
     parser.add_argument("--samples", type=int, default=3, help="Objetos al azar para --value q")
     parser.add_argument("--force-trial", action="store_true",
                         help="Simular y restaurar aunque k=1 (prueba de sanidad)")
+    parser.add_argument("--void-weight", type=float, default=0.0,
+                        help="Restar a la nota de la red este peso x 10 x el hueco tapado que deja cada "
+                             "candidato (geometria, sin simular). 0 = no usar")
     parser.add_argument("--trial-freeze", action="store_true",
                         help="Pruebas rapidas: los objetos ya puestos quedan fijos (el soltado real no cambia)")
     parser.add_argument("--trial-max-steps", type=int, default=0,
@@ -134,6 +137,7 @@ def main():
         "beta": a5_args.beta,
         "samples": a5_args.samples,
         "force_trial": a5_args.force_trial,
+        "void_weight": a5_args.void_weight,
         "trial_freeze": a5_args.trial_freeze,
         "trial_max_steps": a5_args.trial_max_steps,
         "log_random": a5_args.log_random if a5_args.log_trials else 0,
