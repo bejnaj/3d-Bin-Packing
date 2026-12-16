@@ -47,6 +47,21 @@ def parse_a5_args():
                              "candidato (geometria, sin simular). 0 = no usar")
     parser.add_argument("--rot-avg", action="store_true",
                         help="Promediar la nota de la red con la caja vista en 4 giros (sin simular)")
+    parser.add_argument("--rollouts", type=int, default=0,
+                        help="Futuros al azar por candidato, jugados por la red hasta llenar la caja (0 = no usar)")
+    parser.add_argument("--rollout-horizon", type=int, default=0,
+                        help="Cortar cada futuro tras estos objetos y sumar el valor de la red (0 = hasta el final)")
+    parser.add_argument("--rollout-min-t", type=float, default=0.0,
+                        help="Cambiar la eleccion de la red solo si la mejora supera esto por su error estandar")
+    parser.add_argument("--rescue", type=int, default=0,
+                        help="Cuando IR-BPP cerraria la caja, buscar lugar con grilla de 1 cm y estos giros "
+                             "(multiplo de 8, p. ej. 32; 0 = no usar)")
+    parser.add_argument("--fine", action="store_true",
+                        help="La red elige tambien entre lugares de la grilla de 1 cm (con --k 1, sin --refine)")
+    parser.add_argument("--refine", action="store_true",
+                        help="Afinar el lugar elegido (1 cm y giros de 11,25 grados) para apoyar mas abajo")
+    parser.add_argument("--refine-log", action="store_true",
+                        help="Con --refine: simular tambien el lugar original y guardar la comparacion")
     parser.add_argument("--trial-freeze", action="store_true",
                         help="Pruebas rapidas: los objetos ya puestos quedan fijos (el soltado real no cambia)")
     parser.add_argument("--trial-max-steps", type=int, default=0,
@@ -97,6 +112,10 @@ def main():
     from tools import get_mask_from_state, registration_envs
 
     from a5.lookahead import choose_action
+    from a5.fine_candidates import fine_step
+    from a5.refine import refine_step
+    from a5.rescue import needs_rescue, try_rescue
+    from a5.rollout import choose_rollout
 
     registration_envs()
     args = get_args()
@@ -141,6 +160,12 @@ def main():
         "force_trial": a5_args.force_trial,
         "void_weight": a5_args.void_weight,
         "rot_avg": a5_args.rot_avg,
+        "rollouts": a5_args.rollouts,
+        "rollout_horizon": a5_args.rollout_horizon,
+        "rollout_min_t": a5_args.rollout_min_t,
+        "rescue": a5_args.rescue,
+        "refine": a5_args.refine,
+        "fine": a5_args.fine,
         "trial_freeze": a5_args.trial_freeze,
         "trial_max_steps": a5_args.trial_max_steps,
         "log_random": a5_args.log_random if a5_args.log_trials else 0,
@@ -195,14 +220,41 @@ def main():
         stats = {}
         decision_times = []
         trial_log = [] if a5_args.log_trials else None
+        rescues = []
+        fine_log = []
+        refine_log = [] if a5_args.refine_log else None
         while not done:
+            if a5_args.rescue > 0 and needs_rescue(env):
+                out = try_rescue(env, a5_args.rescue, rescues)
+                # Si el objeto rescatado se sale, la caja se cierra: no vale como "saltarselo".
+                if out is not None and rescues[-1]["adentro"]:
+                    state, reward, done, _ = out
+                    reward_sum += reward
+                    steps += 1
+                    continue
+                if out is not None:
+                    break
             state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
             mask = get_mask_from_state(state_t, args, args.bufferSize)
             t0 = time.perf_counter()
-            action = choose_action(env, dqn, state_t, mask, args, cfg, rng, stats,
-                                   log=trial_log, log_rng=log_rng)
+            if a5_args.fine:
+                state, reward, done, _ = fine_step(env, dqn, state_t, mask, args, stats, fine_log)
+                decision_times.append(time.perf_counter() - t0)  # incluye la fisica del soltado
+                reward_sum += reward
+                steps += 1
+                continue
+            if a5_args.rollouts > 0:
+                # Semilla por secuencia y paso: el resultado no depende del orden ni de los tramos.
+                step_rng = np.random.RandomState([a5_args.a5_seed, seq, steps])
+                action = choose_rollout(env, dqn, state_t, mask, args, cfg, step_rng, stats, log=trial_log)
+            else:
+                action = choose_action(env, dqn, state_t, mask, args, cfg, rng, stats,
+                                       log=trial_log, log_rng=log_rng)
             decision_times.append(time.perf_counter() - t0)
-            state, reward, done, _ = env.step(action)
+            if a5_args.refine:
+                state, reward, done, _ = refine_step(env, action, stats, refine_log)
+            else:
+                state, reward, done, _ = env.step(action)
             reward_sum += reward
             steps += 1
 
@@ -211,6 +263,15 @@ def main():
             with gzip.open(os.path.join(trials_dir, "seq_{:04d}.pkl.gz".format(seq)), "wb") as f:
                 pickle.dump({"secuencia": seq, "dataset": args.dataset, "config": cfg,
                              "utilizacion_final": ratio, "decisiones": trial_log}, f)
+        if fine_log:
+            with open(os.path.join(out_dir, "fina_{:04d}.json".format(seq)), "w") as f:
+                json.dump(fine_log, f)
+        if refine_log is not None:
+            with open(os.path.join(out_dir, "afinado_{:04d}.json".format(seq)), "w") as f:
+                json.dump(refine_log, f)
+        if a5_args.rescue > 0:
+            with open(os.path.join(out_dir, "rescates_{:04d}.json".format(seq)), "w") as f:
+                json.dump(rescues, f, indent=1)
         rows.append({
             "secuencia": seq,
             "utilizacion": ratio,
@@ -222,6 +283,9 @@ def main():
             "cambios_vs_irbpp": stats.get("changed", 0),
             # De 3 por decision: cuantos giros eligen lo mismo que la vista original.
             "giros_de_acuerdo": stats.get("rot_agree", 0),
+            "rescatados": sum(r.get("adentro", False) for r in rescues),
+            # Utilizacion con la que IR-BPP habria cerrado esta misma caja.
+            "util_sin_rescate": rescues[0]["util_antes"] if rescues else ratio,
         })
         print("[{}/{}] secuencia {}  utilizacion {:.4f}  objetos {}  {:.3f} s/decision".format(
             ep + 1, a5_args.episodes, seq, ratio, steps, rows[-1]["seg_por_decision"]))
