@@ -58,6 +58,18 @@ def parse_a5_args():
                              "(multiplo de 8, p. ej. 32; 0 = no usar)")
     parser.add_argument("--fine", action="store_true",
                         help="La red elige tambien entre lugares de la grilla de 1 cm (con --k 1, sin --refine)")
+    parser.add_argument("--faces", choices=["q", "low"], default=None,
+                        help="Elegir tambien la cara de apoyo: q = la red, low = la pose que queda mas abajo "
+                             "(con --k 1; cambia las reglas de IR-BPP)")
+    parser.add_argument("--faces-min", type=float, default=0.05, help="Probabilidad minima de una pose estable")
+    parser.add_argument("--geo-weights", default=None,
+                        help="Decidir con 13 medidas de la caja en vez de la red: archivo con la linea PESOS de motor.c")
+    parser.add_argument("--geo-data", default=None, help="Datos del conjunto para motor.c (exportar.py)")
+    parser.add_argument("--physics", choices=["full", "fast", "local", "none"], default="full",
+                        help="full = la de IR-BPP; fast = mueve todo con otro calculo de contactos; local = mueve solo el "
+                             "objeto nuevo y 2 capas de contactos; none = queda donde topa, sin moverse. Las tres ultimas son para probar ideas, no para el resultado final")
+    parser.add_argument("--fix-clouds", action="store_true",
+                        help="Corregir las nubes de puntos que no calzan con la malla (50 objetos concavos de Kitchen)")
     parser.add_argument("--refine", action="store_true",
                         help="Afinar el lugar elegido (1 cm y giros de 11,25 grados) para apoyar mas abajo")
     parser.add_argument("--refine-log", action="store_true",
@@ -144,6 +156,19 @@ def main():
     if args.non_blocking:
         raise SystemExit("Desactiva --non_blocking para evaluar A5.")
 
+    if a5_args.fix_clouds:
+        from a5.clouds import fix_clouds
+        print("Nubes corregidas:", len(fix_clouds(args)))
+    geo = None
+    if a5_args.geo_weights:
+        from a5.geometry import Geometry
+        with open(os.path.join(ROOT, a5_args.geo_weights)) as f:
+            pesos = [x for x in f if x.startswith("PESOS")][-1].split()[1:]
+        geo = Geometry(os.path.join(ROOT, a5_args.geo_data), [float(x) for x in pesos])
+    faces = None
+    if a5_args.faces:
+        from a5.faces import add_faces, choose_face
+        faces = add_faces(args, a5_args.faces_min)
     env = gym.make(args.envName, args=args)
     args.action_space = env.action_space.n
     args.level = "location"
@@ -166,6 +191,11 @@ def main():
         "rescue": a5_args.rescue,
         "refine": a5_args.refine,
         "fine": a5_args.fine,
+        "physics": a5_args.physics,
+        "geo_weights": a5_args.geo_weights,
+        "fix_clouds": a5_args.fix_clouds,
+        "faces": a5_args.faces,
+        "faces_min": a5_args.faces_min,
         "trial_freeze": a5_args.trial_freeze,
         "trial_max_steps": a5_args.trial_max_steps,
         "log_random": a5_args.log_random if a5_args.log_trials else 0,
@@ -195,6 +225,29 @@ def main():
 
         Interface.addObject = add_perturbed
 
+    if a5_args.physics != "full":
+        import pybullet
+        from environment.physics0.Interface import Interface
+        if a5_args.physics == "fast":
+            original_init = Interface.__init__
+
+            def fast_init(self, *a, **kw):
+                original_init(self, *a, **kw)
+                pybullet.setPhysicsEngineParameter(constraintSolverType=pybullet.CONSTRAINT_SOLVER_LCP_SI,
+                                                   numSolverIterations=50, globalCFM=0.0001)
+
+            Interface.__init__ = fast_init
+        elif a5_args.physics == "none":
+            def no_physics(self, givenId=None, **kw):
+                pybullet.changeDynamics(givenId, -1, mass=0.0)
+                pybullet.performCollisionDetection()
+                return True, True
+
+            Interface.simulateToQuasistatic = no_physics
+        else:
+            from a5.local_physics import simulate
+            Interface.simulateToQuasistatic = lambda self, givenId=None, **kw: simulate(self, givenId, 2, **kw)
+
     trials_dir = os.path.join(out_dir, "pruebas")
     if a5_args.log_trials:
         import gzip
@@ -222,8 +275,20 @@ def main():
         trial_log = [] if a5_args.log_trials else None
         rescues = []
         fine_log = []
+        face_log = []
         refine_log = [] if a5_args.refine_log else None
         while not done:
+            if faces is not None:
+                t0 = time.perf_counter()
+                state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
+                action = choose_face(env, dqn, state_t, args, faces, a5_args.faces, stats, face_log)
+                if action is not None:
+                    decision_times.append(time.perf_counter() - t0)
+                    state, reward, done, _ = env.step(action)
+                    reward_sum += reward
+                    steps += 1
+                    continue
+                # No cabe en ninguna pose: sigue el cierre normal (o el rescate) con la pose dada.
             if a5_args.rescue > 0 and needs_rescue(env):
                 out = try_rescue(env, a5_args.rescue, rescues)
                 # Si el objeto rescatado se sale, la caja se cierra: no vale como "saltarselo".
@@ -237,6 +302,14 @@ def main():
             state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
             mask = get_mask_from_state(state_t, args, args.bufferSize)
             t0 = time.perf_counter()
+            if geo is not None:
+                action = geo.choose(env.unwrapped)
+                decision_times.append(time.perf_counter() - t0)
+                # Sin lugar: IR-BPP cierra la caja con cualquier accion.
+                state, reward, done, _ = env.step(0 if action is None else action)
+                reward_sum += reward
+                steps += 1
+                continue
             if a5_args.fine:
                 state, reward, done, _ = fine_step(env, dqn, state_t, mask, args, stats, fine_log)
                 decision_times.append(time.perf_counter() - t0)  # incluye la fisica del soltado
@@ -266,6 +339,9 @@ def main():
         if fine_log:
             with open(os.path.join(out_dir, "fina_{:04d}.json".format(seq)), "w") as f:
                 json.dump(fine_log, f)
+        if face_log:
+            with open(os.path.join(out_dir, "caras_{:04d}.json".format(seq)), "w") as f:
+                json.dump(face_log, f)
         if refine_log is not None:
             with open(os.path.join(out_dir, "afinado_{:04d}.json".format(seq)), "w") as f:
                 json.dump(refine_log, f)

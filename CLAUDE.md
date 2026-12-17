@@ -53,7 +53,8 @@ Mejorar el rendimiento de **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physic
 - En evaluación `globalView = True`: los objetos ya colocados siguen dinámicos y pueden moverse.
 
 ### Errores conocidos del código original
-- `binPhy.py` lee `args['only_simulate_current']`, que `arguments.py` no define → probable `KeyError` al correr `main.py`. `evaluate_a5.py` lo resuelve fijando `only_simulate_current = False` (y `elementWise = False`).
+- `elementWise` no está declarado en `arguments.py`, pero solo se lee si no hay `--selectedAction`.
+- `only_simulate_current` **sí** está declarado (`--only-simulate-current`, apagado por defecto). Según el paper (sección 3.4.2) se entrenó con los objetos ya puestos **fijos** y se evalúa con todos moviéndose, aunque el comando del README no incluye esa opción.
 - El README de IR-BPP dice `--data_name`, pero el código lee `--dataset`.
 
 ## 5. La idea principal: «probar antes de soltar»

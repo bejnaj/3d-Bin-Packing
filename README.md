@@ -67,7 +67,7 @@ Resultados: `resultados/<nombre>/episodios.csv` y `resumen.json` (utilización m
 
 ## Notas importantes
 
-- **Error conocido del código original:** `binPhy.py` lee `args['only_simulate_current']`, que `arguments.py` no define. Ejecutando `IR-BPP/main.py` directamente probablemente aparece `KeyError: 'only_simulate_current'`. `evaluate_a5.py` lo resuelve fijando `only_simulate_current = False` (evaluación con simulación global, como en el paper). Para correr `main.py` hay que agregar ese argumento.
+- **Simulación global:** los objetos ya puestos siguen moviéndose, salvo con `--only-simulate-current` (apagado por defecto). Según el paper de IR-BPP, la red se entrenó con los objetos ya puestos fijos.
 - **El README de IR-BPP dice `--data_name`, pero el código lee `--dataset`.** Usar `--dataset`.
 - **A5 no mira objetos futuros:** el entorno genera el siguiente objeto real dentro de `step()`, pero el puntaje nunca lo usa. La comparación con IR-BPP online es justa.
 - **Estado:** `a5/lookahead.py` y `evaluate_a5.py` todavía no se han ejecutado con IR-BPP real (faltaban los datasets). La lógica de guardar/restaurar se probó con un simulador falso; `tests/test_restore.py` la prueba con PyBullet real.

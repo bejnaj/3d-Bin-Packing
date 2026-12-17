@@ -1,6 +1,6 @@
 # Plan para ajustar la red de IR-BPP en Kitchen (16-12-2026)
 
-Estado: propuesta. No se ha entrenado nada. Cambia la decisión inicial de «no reentrenar» (CLAUDE.md, sección 1):
+Estado (17-12): etapa 0 hecha, A se salta, B en curso (`experimentos/ajuste_b.sh`; relanzarlo retoma). Cambia la decisión inicial de «no reentrenar» (CLAUDE.md, sección 1):
 aquí se parte de la red preentrenada y se ajusta, no se entrena desde cero.
 
 ## Pregunta
@@ -16,9 +16,10 @@ aquí se parte de la red preentrenada y se ajusta, no se entrena desde cero.
 
 Los tiempos se midieron por separado. Al recolectar y aprender a la vez serán algo mayores.
 
-La última fila importa: el código para entrenar permite congelar los objetos ya puestos, y la evaluación los deja
-moverse. Si los autores entrenaron así (no está confirmado), la red nunca vio cómo se acomodan. Es la principal
-razón para esperar que un ajuste ayude.
+**Aclaración del 17-12:** el paper (sección 3.4.2, «Partial Simulation») dice que para entrenar dejaron fijos los
+objetos ya puestos, y que al evaluar siempre simulan todos. El comando del README no usa `--only-simulate-current`, por
+lo que ese mismo día se anotó lo contrario por error; vale lo que dice el paper. Esto apoya el ajuste B: la red aprendería
+por primera vez con los objetos moviéndose, igual que al evaluar. El ajuste A repetiría las condiciones originales.
 
 ## Razones para dudar
 - La red ya está entrenada: seguir igual puede no cambiar nada.
@@ -42,7 +43,6 @@ A y B parten de la red original. B se corre aunque A no mejore, porque prueba ot
 - A: un paso de aprendizaje cada 4 objetos. B: un paso por objeto, porque hay pocos datos.
 - Recompensa sin cambios: volumen colocado. Objetos al azar del generador de Kitchen; nunca las cajas de prueba.
 - 4 procesos en CPU para la física y la GPU solo para aprender. Si la GPU falla, se reanuda desde el último guardado.
-- Falta definir `only_simulate_current` y `elementWise`, que el código público lee y no declara.
 
 ## Reglas fijadas antes de ver resultados
 1. **Ajuste A:** en 200 cajas de desarrollo (1001 a 1200) con física congelada, unos 15 min por red. Se miran solo la
