@@ -19,6 +19,7 @@ Resultados: carpeta resultados/<nombre>/ con episodios.csv y resumen.json.
 """
 
 import argparse
+import contextlib
 import csv
 import json
 import os
@@ -97,6 +98,19 @@ def parse_a5_args():
                              "registrar casos malos (nunca se eligen; cuestan tiempo de simulacion)")
     a5_args, rest = parser.parse_known_args()
     return a5_args, rest
+
+
+@contextlib.contextmanager
+def safe_open(path):
+    """Escribe en un temporal, lo fuerza al disco y lo renombra: un corte de luz nunca deja el archivo a medias."""
+    with open(path + ".tmp", "w", newline="") as f:
+        yield f
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + ".tmp", path)
+    d = os.open(os.path.dirname(path), os.O_RDONLY)
+    os.fsync(d)
+    os.close(d)
 
 
 def main():
@@ -368,7 +382,7 @@ def main():
 
     env.close()
 
-    with open(os.path.join(out_dir, "episodios.csv"), "w", newline="") as f:
+    with safe_open(os.path.join(out_dir, "episodios.csv")) as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
@@ -390,7 +404,8 @@ def main():
         "seg_por_decision_media": float(np.mean([r["seg_por_decision"] for r in rows])),
         "tiempo_total_seg": time.perf_counter() - t_all,
     }
-    with open(os.path.join(out_dir, "resumen.json"), "w") as f:
+    # Siempre al final: si existe, la corrida esta completa.
+    with safe_open(os.path.join(out_dir, "resumen.json")) as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
 
     print("\nUtilizacion media: {:.4f} (+- {:.4f} error estandar) en {} secuencias".format(
