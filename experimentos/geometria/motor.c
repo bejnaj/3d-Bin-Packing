@@ -71,6 +71,13 @@ static int cmp(const void *a, const void *b) { float x = *(float *)a, y = *(floa
 void cargar(const char *a) { leer(a); }
 int decidir(const float *h, int k, const float *w, float lleno, float *out) { int r, x, y; float z; if (!elegir(h, k, w, lleno, &r, &x, &y, &z)) return 0; out[0] = r; out[1] = x; out[2] = y; out[3] = z; return 1; }
 void medidas(const float *h, int k, int r, int x, int y, float lleno, float *f) { const S *s = &sh[k][r]; medir(h, s, x, y, altura(h, s, x, y), lleno, f); }
+/* Diagnostico: cuanto se hunde el objeto (cm) = altura maxima del mapa bajo su huella - altura de su base. */
+void hundido_lote(const float *h, int k, int n, const int *rxy, float *out) {
+  for (int i = 0; i < n; i++) { int r = rxy[3 * i], X = rxy[3 * i + 1], Y = rxy[3 * i + 2]; const S *s = &sh[k][r]; out[i] = -1;
+    if (r < 0 || r >= nr || X < 0 || Y < 0 || X + s->nx > C || Y + s->ny > C) continue;
+    float z = altura(h, s, X, Y), m = 0;
+    for (int a = 0; a < s->nx; a++) for (int b = 0; b < s->ny; b++) if (s->mB[a * s->ny + b] > 0) { float o = h[(X + a) * C + Y + b]; if (o > m) m = o; }
+    out[i] = m - z; } }
 /* Para a5/geoq.py: medidas de n lugares (giro, x, y en celdas de 1 cm) en f[n*13]; -1 en ok si el objeto no cabe ahi. */
 void medidas_lote(const float *h, int k, int n, const int *rxy, float lleno, float *f, int *ok) {
   for (int i = 0; i < n; i++) { int r = rxy[3 * i], x = rxy[3 * i + 1], y = rxy[3 * i + 2]; const S *s = &sh[k][r];
