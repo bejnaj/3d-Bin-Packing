@@ -4,6 +4,7 @@
   python experimentos/geometria/barrido_promedio.py DATOS DESDE HASTA PROCESOS VARIANTE ...
   VARIANTE: k<K>  (p. ej. k8)   |   k<K>+<red>[@peso]  (p. ej. k1+general, k1+general@0.3+abc@0.5)
   Guarda caja por caja en resultados/geometria/promedio_<DATOS>.json: si se corta, relanzar y retoma.
+  FISICA=1 en el entorno: fisica original de IR-BPP (guarda en promedio_<DATOS>_fisica.json).
 """
 import json
 import math
@@ -17,18 +18,25 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import aprender_q as A  # noqa: E402
 
 OTRAS = {}
+FISICA = os.environ.get("FISICA") == "1"
 
 
 def iniciar(datos, redes):
-    A.iniciar(datos, "resultados/geometria/%s.bin" % datos)
+    A.iniciar(datos, "resultados/geometria/%s.bin" % datos, fisica=FISICA)
+    import gc
     from agent import Agent
-    for r in redes:
-        a = A.W["args"]
-        old = a.model
+    a, base = A.W["args"], A.W["dqn"].online_net
+    a.shapeArray = a.shapeArray[:, :1].copy()  # la red principal ya tiene su copia; soltar la de 100 000 puntos
+    old = a.model
+    for r in redes:  # las otras redes nacen con nube minima y usan la de la red principal (General/ABC no caben x3)
         a.model = os.path.join(A.IRBPP, "models", r + "_online.pt")
         OTRAS[r] = Agent(a)
-        OTRAS[r].online_net.eval()
-        a.model = old
+        OTRAS[r].target_net = None
+        net = OTRAS[r].online_net
+        net.eval()
+        net.shapeArray = net.orginArray = base.shapeArray
+    a.model = old
+    gc.collect()
 
 
 def q_media(dqn, st, K):
@@ -70,7 +78,7 @@ def main():
     datos, d, h, pr = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
     vars_ = ["k1"] + sys.argv[5:]
     redes = sorted({x.split("@")[0] for v in vars_ for x in v.split("+")[1:]})
-    ruta = os.path.join(A.ROOT, "resultados/geometria/promedio_%s.json" % datos)
+    ruta = os.path.join(A.ROOT, "resultados/geometria/promedio_%s%s.json" % (datos, "_fisica" if FISICA else ""))
     R = json.load(open(ruta)) if os.path.exists(ruta) else {}
     pool = mp.get_context("spawn").Pool(pr, iniciar, (datos, redes))
     for v in vars_:

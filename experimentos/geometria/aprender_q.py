@@ -22,7 +22,7 @@ W = {}
 ESCALA = np.array([0.136, 0.136, 0.469, 0.468, 0.17, 0.167, 0.063, 0.181, 0.388, 0.127, 0.059, 0.144, 0.102])
 
 
-def iniciar(datos, bin_geo):
+def iniciar(datos, bin_geo, fisica=False):
     os.chdir(IRBPP)
     sys.path[:0] = [IRBPP, ROOT]
     os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -45,7 +45,8 @@ def iniciar(datos, bin_geo):
         pybullet.performCollisionDetection()
         return True, True
 
-    Interface.simulateToQuasistatic = no_physics
+    if not fisica:  # fisica=True: fisica original de IR-BPP
+        Interface.simulateToQuasistatic = no_physics
     registration_envs()
     args = get_args()
     args.only_simulate_current = getattr(args, "only_simulate_current", False)
