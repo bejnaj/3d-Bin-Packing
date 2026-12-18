@@ -71,6 +71,11 @@ static int cmp(const void *a, const void *b) { float x = *(float *)a, y = *(floa
 void cargar(const char *a) { leer(a); }
 int decidir(const float *h, int k, const float *w, float lleno, float *out) { int r, x, y; float z; if (!elegir(h, k, w, lleno, &r, &x, &y, &z)) return 0; out[0] = r; out[1] = x; out[2] = y; out[3] = z; return 1; }
 void medidas(const float *h, int k, int r, int x, int y, float lleno, float *f) { const S *s = &sh[k][r]; medir(h, s, x, y, altura(h, s, x, y), lleno, f); }
+/* Para a5/geoq.py: medidas de n lugares (giro, x, y en celdas de 1 cm) en f[n*13]; -1 en ok si el objeto no cabe ahi. */
+void medidas_lote(const float *h, int k, int n, const int *rxy, float lleno, float *f, int *ok) {
+  for (int i = 0; i < n; i++) { int r = rxy[3 * i], x = rxy[3 * i + 1], y = rxy[3 * i + 2]; const S *s = &sh[k][r];
+    ok[i] = r >= 0 && r < nr && x >= 0 && y >= 0 && x + s->nx <= C && y + s->ny <= C;
+    if (ok[i]) medir(h, s, x, y, altura(h, s, x, y), lleno, f + NF * i); else memset(f + NF * i, 0, NF * sizeof(float)); } }
 int main(int c, char **v) {
   leer(v[1]); if (!strcmp(v[2], "probar")) { int d = atoi(v[3]), e = atoi(v[4]); omp_set_num_threads(atoi(v[5]));
     if (c > 6) { float w[NF] = {0}; for (int i = 0; i < NF && i + 6 < c; i++) w[i] = atof(v[i + 6]); probar(w, d, e, "pesos dados"); return 0; }

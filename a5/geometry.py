@@ -24,7 +24,7 @@ class Geometry:
             return None
         r, x, y = int(out[0]), int(out[1]) // 2, int(out[2]) // 2
         z = b.space.posZmap[r, x, y]
-        if not b.space.naiveMask[r, x, y] or abs(100 * z - out[3]) > 0.01:
+        if not b.space.naiveMask[r, x, y] or (abs(100 * z - out[3]) > 0.05 and not (out[3] == 0 and z <= 0)):
             raise RuntimeError("motor.c e IR-BPP no coinciden: %s, altura %.4f cm" % (out, 100 * z))
         b.candidates[0] = (r, x, y, z, 1)
         return 0

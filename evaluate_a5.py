@@ -65,6 +65,8 @@ def parse_a5_args():
     parser.add_argument("--faces-min", type=float, default=0.05, help="Probabilidad minima de una pose estable")
     parser.add_argument("--geo-weights", default=None,
                         help="Decidir con 13 medidas de la caja en vez de la red: archivo con la linea PESOS de motor.c")
+    parser.add_argument("--geoq-weights", default=None,
+                        help="Archivo con una linea 'PESOS w1..w13': nota = Q de la red + pesos x medidas (a5/geoq.py)")
     parser.add_argument("--geo-data", default=None, help="Datos del conjunto para motor.c (exportar.py)")
     parser.add_argument("--physics", choices=["full", "fast", "local", "none"], default="full",
                         help="full = la de IR-BPP; fast = mueve todo con otro calculo de contactos; local = mueve solo el "
@@ -179,6 +181,13 @@ def main():
         with open(os.path.join(ROOT, a5_args.geo_weights)) as f:
             pesos = [x for x in f if x.startswith("PESOS")][-1].split()[1:]
         geo = Geometry(os.path.join(ROOT, a5_args.geo_data), [float(x) for x in pesos])
+    geoq = None
+    if a5_args.geoq_weights:
+        from a5.geoq import GeoQ
+        from a5.lookahead import q_values
+        with open(os.path.join(ROOT, a5_args.geoq_weights)) as f:
+            pesos = [x for x in f if x.startswith("PESOS")][-1].split()[1:]
+        geoq = GeoQ(os.path.join(ROOT, a5_args.geo_data), [1.0] + [float(x) for x in pesos])
     faces = None
     if a5_args.faces:
         from a5.faces import add_faces, choose_face
@@ -207,6 +216,7 @@ def main():
         "fine": a5_args.fine,
         "physics": a5_args.physics,
         "geo_weights": a5_args.geo_weights,
+        "geoq_weights": a5_args.geoq_weights,
         "fix_clouds": a5_args.fix_clouds,
         "faces": a5_args.faces,
         "faces_min": a5_args.faces_min,
@@ -321,6 +331,13 @@ def main():
                 decision_times.append(time.perf_counter() - t0)
                 # Sin lugar: IR-BPP cierra la caja con cualquier accion.
                 state, reward, done, _ = env.step(0 if action is None else action)
+                reward_sum += reward
+                steps += 1
+                continue
+            if geoq is not None:
+                action = geoq.choose(env.unwrapped, q_values(dqn, state_t, mask).cpu().numpy().astype(np.float64))
+                decision_times.append(time.perf_counter() - t0)
+                state, reward, done, _ = env.step(action)
                 reward_sum += reward
                 steps += 1
                 continue
