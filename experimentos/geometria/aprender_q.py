@@ -34,7 +34,17 @@ def iniciar(datos, bin_geo, fisica=False):
     import pybullet
     import torch
     from agent import Agent
+    import arguments
     from arguments import get_args
+
+    def nubes_f32(shapeDict, a):  # = tools.shapeProcessing en float32 (la red la pasa a float32 igual): mitad de memoria
+        d = torch.load(a.dicPath)
+        out = np.zeros((len(d), 100000, 3), dtype=np.float32)
+        for i in d.keys():
+            out[i] = np.load(os.path.join(a.pointCloud, d[i][0:-4] + ".npz"))["points"][0:100000]
+        return out
+
+    arguments.shapeProcessing = nubes_f32
     from tools import get_mask_from_state, registration_envs
     from environment.physics0.Interface import Interface
     from a5.geoq import GeoQ
