@@ -57,6 +57,15 @@ def iniciar(datos, bin_geo, fisica=False):
 
     if not fisica:  # fisica=True: fisica original de IR-BPP
         Interface.simulateToQuasistatic = no_physics
+    elif fisica == "fast":  # = evaluate_a5.py --physics fast (LCP_SI, 50 iteraciones)
+        original_init = Interface.__init__
+
+        def fast_init(self, *a, **kw):
+            original_init(self, *a, **kw)
+            pybullet.setPhysicsEngineParameter(constraintSolverType=pybullet.CONSTRAINT_SOLVER_LCP_SI,
+                                               numSolverIterations=50, globalCFM=0.0001)
+
+        Interface.__init__ = fast_init
     registration_envs()
     args = get_args()
     args.only_simulate_current = getattr(args, "only_simulate_current", False)

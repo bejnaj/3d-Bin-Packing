@@ -25,6 +25,9 @@ def leer_opciones():
     ap.add_argument("--lr", type=float, default=1e-5)
     ap.add_argument("--procesos", type=int, default=4)
     ap.add_argument("--guardar-min", type=float, default=15)
+    ap.add_argument("--fisica-rapida", action="store_true",
+                    help="Solver LCP_SI con 50 iteraciones (= evaluate_a5.py --physics fast; ~5x mas rapido en Kitchen)")
+    ap.add_argument("--hito", type=int, default=0, help="Guardar tambien la red cada tantos objetos (para elegir la mejor)")
     ap.add_argument("--hasta", type=int, default=0, help="Parar (guardando) al llegar a estos objetos; para probar la reanudacion")
     return ap.parse_known_args()
 
@@ -115,6 +118,17 @@ def main():
     from memory import ReplayMemory
     from tools import registration_envs
     registration_envs(); args = get_args()
+    if o.fisica_rapida:  # antes de crear entornos: los procesos hijos (fork) heredan el cambio
+        import pybullet
+        from environment.physics0.Interface import Interface
+        _init = Interface.__init__
+
+        def init_rapido(self, *a, **kw):
+            _init(self, *a, **kw)
+            pybullet.setPhysicsEngineParameter(constraintSolverType=pybullet.CONSTRAINT_SOLVER_LCP_SI,
+                                               numSolverIterations=50, globalCFM=0.0001)
+
+        Interface.__init__ = init_rapido
     if args.evaluate or args.bufferSize > 1 or not args.locmodel:
         raise SystemExit("Sin --evaluate, con 1 objeto a la vista y con --locmodel")
     torch.set_num_threads(1)
@@ -124,7 +138,11 @@ def main():
 
     ruta = os.path.join(out, "estado.pt")
     config = dict({k: v for k, v in vars(o).items() if k not in ("guardar_min", "hasta")}, modelo=args.locmodel,
-                  fisica="congelada" if args.only_simulate_current else "completa", semilla=args.seed)
+                  fisica="congelada" if args.only_simulate_current else ("rapida" if o.fisica_rapida else "completa"),
+                  semilla=args.seed)
+    for k in ("fisica_rapida", "hito"):  # opciones nuevas: no cambian la configuracion de ajustes viejos si van apagadas
+        if not config[k]:
+            del config[k]
     est = leer_estado(out)
     if est and est["config"] != config:
         raise SystemExit("resultados/%s tiene otra configuracion: %s" % (o.nombre, est["config"]))
@@ -209,7 +227,8 @@ def main():
                     dqn.update_target_net()
             t_aprende += time.time() - ta
             publicar()
-        for hito in (o.objetos // 2,):
+        hitos = {o.objetos // 2} | (set(range(o.hito, o.objetos, o.hito)) if o.hito else set())
+        for hito in sorted(hitos):
             if antes < hito <= n_obj:
                 escribir(cpu(dqn.online_net), os.path.join(out, "red_%06d.pt" % hito))
         if time.time() - ult_aviso > 60 or n_obj >= meta:

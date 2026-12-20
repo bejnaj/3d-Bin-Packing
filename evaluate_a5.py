@@ -81,6 +81,10 @@ def parse_a5_args():
                         help="Pruebas rapidas: los objetos ya puestos quedan fijos (el soltado real no cambia)")
     parser.add_argument("--trial-max-steps", type=int, default=0,
                         help="Pruebas rapidas: tope de pasos de fisica por prueba (0 = completa)")
+    parser.add_argument("--push-speeds", default="",
+                        help="Empujar tras colocar: velocidades a probar, p. ej. 2,6 (mundo x100: 1 = 1 cm/s; vacio = no empujar)")
+    parser.add_argument("--push-min-gain", type=float, default=0.05,
+                        help="Con --push-speeds: bajada minima de la suma del mapa de alturas (m por celda de 1 cm2; 0,05 = 5 cm3)")
     parser.add_argument("--episodes", type=int, default=20, help="Cuantas secuencias de prueba evaluar")
     parser.add_argument("--start-index", type=int, default=1,
                         help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
@@ -143,6 +147,7 @@ def main():
     from a5.fine_candidates import fine_step
     from a5.refine import refine_step
     from a5.rescue import needs_rescue, try_rescue
+    from a5.push import push_after
     from a5.rollout import choose_rollout
 
     registration_envs()
@@ -215,6 +220,8 @@ def main():
         "refine": a5_args.refine,
         "fine": a5_args.fine,
         "physics": a5_args.physics,
+        "push_speeds": a5_args.push_speeds,
+        "push_min_gain": a5_args.push_min_gain,
         "geo_weights": a5_args.geo_weights,
         "geoq_weights": a5_args.geoq_weights,
         "fix_clouds": a5_args.fix_clouds,
@@ -225,6 +232,7 @@ def main():
         "log_random": a5_args.log_random if a5_args.log_trials else 0,
     }
     rng = np.random.RandomState(a5_args.a5_seed)
+    push_speeds = [float(v) for v in a5_args.push_speeds.split(",") if v.strip()]
 
     name = a5_args.name or "{}_k{}_{}_{}{}".format(
         args.dataset, a5_args.k, a5_args.rank, a5_args.value,
@@ -301,6 +309,7 @@ def main():
         fine_log = []
         face_log = []
         refine_log = [] if a5_args.refine_log else None
+        push_log = []
         while not done:
             if faces is not None:
                 t0 = time.perf_counter()
@@ -359,6 +368,10 @@ def main():
                 state, reward, done, _ = refine_step(env, action, stats, refine_log)
             else:
                 state, reward, done, _ = env.step(action)
+            if push_speeds and not done:
+                state = push_after(env, state, push_speeds, a5_args.push_min_gain, push_log)
+                if os.environ.get("PUSH_VERBOSE"):
+                    print("empuje", steps, json.dumps(push_log[-1]), flush=True)
             reward_sum += reward
             steps += 1
 
@@ -376,6 +389,9 @@ def main():
         if refine_log is not None:
             with open(os.path.join(out_dir, "afinado_{:04d}.json".format(seq)), "w") as f:
                 json.dump(refine_log, f)
+        if push_log:
+            with open(os.path.join(out_dir, "empujes_{:04d}.json".format(seq)), "w") as f:
+                json.dump(push_log, f)
         if a5_args.rescue > 0:
             with open(os.path.join(out_dir, "rescates_{:04d}.json".format(seq)), "w") as f:
                 json.dump(rescues, f, indent=1)
