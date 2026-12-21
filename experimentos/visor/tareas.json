@@ -1,5 +1,18 @@
 [
-  {"nombre": "Empuje v2 · umbral 0,02", "unidad": "empuje-v2-dev", "tipo": "cajas", "dir": "empuje_v2_q02", "total": 20, "base": "E0_dev"},
-  {"nombre": "Empuje v2 · umbral 0,05", "unidad": "empuje-v2-dev", "tipo": "cajas", "dir": "empuje_v2_q05", "total": 20, "base": "E0_dev"},
-  {"nombre": "Ajuste B v2 · entrenamiento", "unidad": "ajuste-b2", "tipo": "ajuste", "log": "resultados/logs/ajuste_b2.log", "total": 60000}
+ {
+  "nombre": "Empuje v2 · umbral 0,02",
+  "unidad": "empuje-v2-dev",
+  "tipo": "cajas",
+  "dir": "empuje_v2_q02",
+  "total": 20,
+  "base": "E0_dev"
+ },
+ {
+  "nombre": "Empuje v2 · umbral 0,05",
+  "unidad": "empuje-v2-dev",
+  "tipo": "cajas",
+  "dir": "empuje_v2_q05",
+  "total": 20,
+  "base": "E0_dev"
+ }
 ]
