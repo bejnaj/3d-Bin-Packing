@@ -137,6 +137,8 @@ def main():
             elif a.startswith(flag + "="):
                 rest[i] = flag + "=" + os.path.abspath(a.split("=", 1)[1])
 
+    if a5_args.live:  # antes del chdir, o el estado en vivo termina en IR-BPP/resultados/live
+        a5_args.live = os.path.abspath(a5_args.live)
     # IR-BPP usa rutas relativas (./dataset, ./logs) e imports locales.
     os.chdir(IRBPP_DIR)
     sys.path.insert(0, IRBPP_DIR)

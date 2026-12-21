@@ -198,6 +198,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 {
+const $ = (id) => document.getElementById(id);
 // Colores del mundo: cartón y tinta, con el rosa solo en el objeto nuevo y el lugar elegido.
 const C = { carton: [0x8f8576, 0x9c9283, 0x7f766a, 0xa89f90, 0x877e71], nuevo: 0xf5c2e7, borde: 0x3a4152, piso: 0x11141c,
             cand: 0x7a8296, elegido: 0xf5c2e7, valido: 0xa3a9b8, fuera: 0xe5484d };
