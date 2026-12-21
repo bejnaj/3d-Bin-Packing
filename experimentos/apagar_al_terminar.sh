@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."; PY=$HOME/miniconda3/envs/irbpp/bin/python
 LOG=resultados/logs/empuje_v2_final.txt
 cajas() { cat resultados/empuje_v2_q$1/t00*/episodios.csv 2>/dev/null | grep -vc '^secuencia'; }
 echo "$(date '+%d-%m %H:%M') esperando el fin del empuje v2" >> resultados/logs/empuje_v2_progreso.log
-while systemctl --user is-active -q empuje-v2-dev || systemctl --user is-active -q empuje-v2-extra05 || systemctl --user is-active -q empuje-v2-extra02; do
+while systemctl --user list-units --state=active --plain --no-legend 'empuje-v2-*' | grep -q .; do   # todas las unidades del empuje
   sleep 120
 done
 for intento in 1 2; do
