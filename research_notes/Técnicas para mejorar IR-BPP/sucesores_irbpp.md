@@ -1,0 +1,89 @@
+# Sucesores, competidores y trabajos relacionados con IR-BPP (2023–2026)
+
+Fecha de búsqueda: 18-12-2026. Fuente principal de trabajos que citan a IR-BPP: API de Semantic Scholar, `citations` de arXiv:2212.02094 (38 trabajos que lo citan, revisados uno por uno por título). Ficha de IR-BPP: Hang Zhao, Zherong Pan, Yang Yu, Kai Xu, "Learning Physically Realizable Skills for Online Packing of General 3D Shapes", ACM TOG 42(5), julio 2023, DOI 10.1145/3603544 — [arXiv](https://arxiv.org/abs/2212.02094), [ACM](https://dl.acm.org/doi/10.1145/3603544), [código](https://github.com/alexfrom0815/IR-BPP). Google Scholar le da unas 28 citas y Connected Papers 33 (según el snippet de la búsqueda; no lo abrí).
+
+## 1. ¿Qué papers reportan resultados en los datasets de IR-BPP (General, BlockOut, Kitchen, ABC) o se comparan con IR-BPP, y qué hicieron mejor?
+
+### Takeaway
+**Ningún** trabajo encontrado reporta resultados en General/BlockOut/Kitchen/ABC con 1 objeto a la vista. Hay solo dos comparaciones directas con IR-BPP, ambas en otro escenario (con búfer, objetos u otros benchmarks propios). En compactación pura, IR-BPP **sigue ganando o empatando** frente a la mayoría (OPA-Pack 0,413 vs IR-BPP 0,420). El único que le gana con claridad (PackLab-VLM) usa búfer, un VLM de 9B parámetros y su propio benchmark, donde además la heurística SDF-Pack le gana a IR-BPP.
+
+### Cited Findings
+- **OPA-Pack** (Jia-Hui Pan, Yeok Tatt Cheah, Zhengzhe Liu, Ka-Hei Hui, Xiaojie Gao, Pheng-Ann Heng, Yun-Hui Liu, Chi-Wing Fu; arXiv 2505.13339, 2025; Semantic Scholar lo da en IEEE T-RO). Técnica: un VLM (GPT-4o con RAG) predice 11 propiedades del objeto (fragilidad, densidad, etc.); OPA-Net es un dueling DQN con encoders de nube de puntos, propiedades y heightmap, con recompensa = compactación − penalidad por fragilidad − penalidad por "evitar" (comida/no comida). Usa **búfer de 10 objetos** en simulación (5 en el robot real). Hay que **entrenar desde cero**: 24 h en una RTX 2080, 3,2 M iteraciones. Dataset: 1.032 objetos de Objaverse-v1, caja de 32×32×30 cm (la misma de IR-BPP). — [arXiv HTML](https://arxiv.org/html/2505.13339), [proyecto](https://kwpoon.github.io/OPA-Pack/)
+- OPA-Pack, Tabla II (200 secuencias): compactación OPA-Pack **0,413** vs **IR-BPP 0,420**, MINZ 0,289, HM 0,278, DBL 0,288, FirstFit 0,243. Es decir, IR-BPP es el mejor en compactación; OPA-Pack solo gana en los objetivos de propiedades (acierto al evitar 95,0 % vs 52,3 %). Con objetos reales escaneados (Tabla XI): OPA-Pack 0,621 vs IR-BPP 0,616 vs HM 0,503. — [arXiv HTML](https://arxiv.org/html/2505.13339)
+- **PackLab** (Donghao Zhou, Jia-Hui Pan, Fan Zhang, Xingyuan Bu y otros; arXiv 2609.23784, sept. 2026). Técnica: un MLLM especializado (PackLab-VLM, sobre Qwen3.5-9B) que, en lazo cerrado, **elige el objeto del búfer** y predice su colocación. Se ajusta con 20.000 trayectorias simuladas (PackData-20K) en un clúster de 8 GPUs. Código en GitHub `Correr-Zhou/PackLab`. — [arXiv HTML](https://arxiv.org/html/2609.23784), [PDF](https://arxiv.org/pdf/2609.23784)
+- PackLab Tabla II (promedio en PackLab-Bench, 60 casos; búfer de 3/5/10 según dificultad). Métrica "Overall" = razón de éxito × compactación: PackLab-VLM 0,660; SDF-Pack 0,602; DBLF 0,554; HM 0,534; TAP-Net 0,474; **IR-BPP (checkpoint oficial) 0,442**, y 0,345 reentrenado. Compactación: PackLab-VLM 0,718, SDF-Pack 0,694, IR-BPP 0,572. En nivel difícil: PackLab 0,394 vs IR-BPP 0,372. Los propios autores dicen que SDF-Pack y DBLF siguen ganando en algunos casos densos difíciles. Dato raro: el paper cita IR-BPP como "H. Zhao et al., AAAI 2021" (referencia [9]), que en realidad es otro paper del mismo grupo (el de cajas); no queda claro cuál de los dos códigos usaron. — [arXiv HTML](https://arxiv.org/html/2609.23784)
+- Los trabajos que citan a IR-BPP y que revisé sin encontrar comparación con IR-BPP ni sus datasets: Gripper-Aware Dense Packing (compara contra una "minimización de heightmap"), SOPO-CD (compara contra búsqueda en grilla fina), Differentiable Packing (compara contra DBLF y recocido simulado), HERB (compara contra PackIt). — [2609.22062](https://arxiv.org/abs/2609.22062), [2608.25162](https://arxiv.org/abs/2608.25162), [2606.16333](https://arxiv.org/abs/2606.16333), [2504.16595](https://arxiv.org/html/2504.16595)
+- Lista de 38 trabajos que citan a IR-BPP (2023–2026), sacada de Semantic Scholar. Además de los anteriores: SDF-Pack (IROS 2023), PPN-Pack (RA-L 2024), Dynamics simulation-based packing of irregular 3D objects (Computers & Graphics 2024, DOI 10.1016/j.cag.2024.103996), Multi-Heuristic Robotic Bin Packing of Regular and Irregular Objects (ICRA 2025, DOI 10.1109/ICRA55743.2025.11128421), Snuggle-Pack (IROS 2025, DOI 10.1109/IROS60139.2025.11246900), One4Many-StablePacker (IJCAI 2025, arXiv 2510.10057, cajas), Optimizing 3D Bin Packing of Heterogeneous Objects Using Continuous Transformations in SE(3) (Adv. Intell. Syst. 2026, DOI 10.1002/aisy.202501228), Robotic Bin Packing via Hierarchical RL (IEEE TASE 2026, DOI 10.1109/TASE.2026.3678655), Towards Efficient Robot Packing: Hierarchical Double-Pick-and-Place with RL (IROS 2026, DOI 10.1109/IROS61738.2026.11776898), Dense Robotic Packing of Heterogeneous Deformable Objects (IROS 2026, Hauser), RL-ACD (TOG 2025, descomposición convexa con RL, Zherong Pan es coautor), Chapper (TOG 2025), DISCO y PIN-WM (del grupo de Hang Zhao, ver punto 2). — [API Semantic Scholar](https://api.semanticscholar.org/graph/v1/paper/arXiv:2212.02094/citations?fields=title,year,venue,externalIds,authors&limit=200)
+
+### Inferences
+- En el escenario estricto de IR-BPP (1 objeto, sin búfer, con física, sus 4 datasets), **no existe en la literatura un número publicado que supere a IR-BPP**. Si el estudiante consigue una mejora, sería un aporte nuevo, no la réplica de algo ya hecho.
+- Las comparaciones existentes sugieren que **las heurísticas geométricas densas (SDF-Pack, DBLF) pueden igualar o superar a IR-BPP** cuando se miden con otra métrica o con búfer. Esto es coherente con que la heurística lineal aprendida del estudiante gane en BlockOut.
+- La ventaja de PackLab y OPA-Pack viene sobre todo de **elegir el objeto del búfer** o de objetivos que no son compactación. Eso no se puede trasladar a nuestro escenario de 1 objeto.
+
+### Gaps
+- No pude abrir las versiones completas del TASE 2026 "Robotic Bin Packing via Hierarchical RL", del IROS 2026 "Double-Pick-and-Place", de Snuggle-Pack ni de Multi-Heuristic (ICRA 2025): están tras paywall en IEEE y no encontré versión en arXiv. No sé si se comparan con IR-BPP. Una búsqueda por el título exacto del TASE no lo encontró en la web (solo existe en Semantic Scholar).
+- Tampoco revisé las tablas de "Dynamics simulation-based packing" (C&G 2024).
+
+## 2. Trabajos posteriores del mismo grupo (Hang Zhao, Kai Xu y coautores)
+
+### Takeaway
+Desde 2023 el grupo **no ha publicado un sucesor de IR-BPP para objetos irregulares**. Sus trabajos de 2024–2026 son sobre cajas (PCT deliberativo, IJRR 2025), solvers de difusión para optimización combinatoria (DISCO), modelos del mundo con física (PIN-WM) y un survey.
+
+### Cited Findings
+- **Deliberate Planning of 3D Bin Packing on Packing Configuration Trees** (Hang Zhao, Juzhan Xu, Kexiong Yu, Ruizhen Hu, Chenyang Zhu, Bo Du, Kai Xu; IJRR 2025; arXiv 2504.04421; DOI 10.1177/02783649251380619). Es la versión extendida de PCT para **cajas**: incluye planificación deliberativa en tiempo de inferencia. — [arXiv](https://arxiv.org/abs/2504.04421)
+- **DISCO**: solver de difusión eficiente para optimización combinatoria a gran escala (Kexiong Yu, Hang Zhao, et al.; Graphical Models 2026, DOI 10.1016/j.gmod.2025.101284; arXiv 2406.19705). No es un método de empaquetado. — [Semantic Scholar/API](https://api.semanticscholar.org/graph/v1/paper/arXiv:2212.02094/citations?fields=title,year,venue,externalIds,authors&limit=200), [arXiv](https://arxiv.org/abs/2406.19705)
+- **PIN-WM**: modelos del mundo informados por física para manipulación no prensil (Wenxuan Li, Hang Zhao et al.; RSS 2025, arXiv 2504.16693). — [arXiv](https://arxiv.org/abs/2504.16693)
+- **Embodied Intelligence for Flexible Manufacturing: A Survey** (Kai Xu, Hang Zhao, Ruizhen Hu, Min Yang; arXiv 2602.06966). — [arXiv](https://arxiv.org/abs/2602.06966)
+- La búsqueda web no encontró ningún paper de Zhao y Xu sobre formas irregulares en 2024–2025. — [búsqueda; resultado sobre 2504.04421](https://arxiv.org/abs/2504.04421)
+
+### Inferences
+- La idea transferible de PCT deliberativo es **planificar o buscar en tiempo de inferencia sobre una política ya entrenada** (sin reentrenar). Sin embargo, el estudiante ya probó rollouts y simular antes de soltar en Kitchen sin éxito, así que esta vía tiene una expectativa baja para Kitchen.
+- Por lo que recuerdo (no lo volví a verificar en esta sesión): PCT original (Zhao et al., ICLR 2022, arXiv 2111.14457), "Online 3D Bin Packing with Constrained DRL" (Zhao et al., AAAI 2021, arXiv 2006.14978) y GOPT (Xiong et al., RA-L 2024, arXiv 2409.05344) son todos **solo para cajas**. La búsqueda sí confirmó que el PDF de GOPT existe en arXiv 2409.05344.
+
+### Gaps
+- No revisé el perfil de Google Scholar de Hang Zhao con todo detalle (sí existe: [Scholar](https://scholar.google.com/citations?user=XorxLqcAAAAJ&hl=en)). Podría haber trabajos de 2026 sin indexar en arXiv.
+
+## 3. Métodos para objetos irregulares que mejoran la colocación (estabilidad o compactación, SDF, transformers, difusión, LLM/VLM)
+
+### Takeaway
+La familia más relevante para nosotros son las **heurísticas de colocación basadas en geometría densa**: SDF-Pack (mide el espacio con un campo de distancia con signo), sphere-trees con CMA-ES, colocación como optimización diferenciable sobre descomposición convexa. No requieren entrenamiento y en los benchmarks de terceros superan a HM/DBLF, e incluso a IR-BPP en el de PackLab. Las variantes con VLM o LLM necesitan búfer y hardware grande.
+
+### Cited Findings
+- **SDF-Pack** (Jia-Hui Pan, Ka-Hei Hui, Xiaojie Gao, Shize Zhu, Yun-Hui Liu, Pheng-Ann Heng, Chi-Wing Fu; IROS 2023; arXiv 2307.07356; DOI 10.1109/IROS55552.2023.10341940). Técnica: un SDF truncado del contenedor ya empaquetado; para cada colocación candidata se minimiza un puntaje SDF (qué tan pegado queda el objeto a lo que ya hay). Es una heurística **sin entrenamiento**. Si el orden de los objetos se puede controlar, además sugiere cuál empaquetar primero; si no, funciona con 1 objeto. Según el abstract, da mayor compactación que las heurísticas existentes en más de 1.000 casos. — [arXiv](https://arxiv.org/abs/2307.07356)
+- En PackLab-Bench, SDF-Pack logra compactación 0,694 vs IR-BPP 0,572 (con búfer, métrica de PackLab). — [arXiv HTML 2609.23784](https://arxiv.org/html/2609.23784)
+- **PPN-Pack** (Jia-Hui Pan, Xiaojie Gao, Ka-Hei Hui, Shize Zhu et al.; IEEE RA-L 2024; DOI 10.1109/LRA.2024.3385612). Una red de propuestas, entrenada con una pérdida de ranking tipo hinge, poda las colocaciones de una heurística "upper bound" (SDF). Reduce el tiempo en 76 % con compactación comparable, en 2.000 casos. Frente a otras heurísticas: al menos 47 % menos tiempo y empaques más compactos. — [AMiner](https://www.aminer.cn/pub/6610bc7e13fb2c6cf6e68696/ppn-pack-placement-proposal-network-for-efficient-robotic-bin-packing)
+- **Gripper-Aware Automatic Dense Packing of Irregular Objects** (Tianhao Qin, Connor McCann, Berk Calli, Jing Xiao; ISRR 2026; arXiv 2609.22062). Objeto y pinza se modelan juntos como sphere-trees jerárquicos; búsqueda de 5 grados de libertad en GPU con CMA-ES; tras soltar, un empuje cierra los huecos laterales. Sin entrenamiento. Robot real con objetos YCB y objetos impresos; el abstract no da números de densidad. — [arXiv](https://arxiv.org/abs/2609.22062)
+- **SOPO-CD: Sequential Object Placement Optimization with Convex Decomposition** (Yuezhe Zhang, Xiangyu Lyu, Sohan Rudra, Davide Tateo, Georgia Chalvatzaki; arXiv 2608.25162, 2026). La colocación es una optimización no lineal diferenciable con restricciones duras en el espacio libre descompuesto en convexos ("los vértices del objeto quedan dentro del hull"). Encuentra óptimos locales en milisegundos, unas 50× más rápido que una grilla fina. Se evalúa en Tangram, Tetris 2D y bin packing 3D. — [arXiv](https://arxiv.org/abs/2608.25162)
+- **Differentiable Packing of Irregular 3D Objects with Adaptive Container Estimation** (Palak Gupta, Shanmuganathan Raman; arXiv 2606.16333, 2026). Es **offline**: optimiza todas las poses y el tamaño del contenedor con 6 pérdidas "físicas" en PyTorch. Contenedores de 11 a 32 % más pequeños que DBLF o recocido simulado con N=100, en menos de 4 min en una GPU de consumo. — [arXiv](https://arxiv.org/abs/2606.16333)
+- **Planning Irregular Object Packing via Hierarchical RL** (Sichao Huang, Ziwei Wang, Jie Zhou, Jiwen Lu; IEEE RA-L 2023; arXiv 2211.09382). Un "manager" elige el orden a partir de 6 heightmaps de todos los objetos y un "worker" elige la posición y orientación. Requiere conocer todos los objetos (no es 1 objeto online) y entrenar. — [arXiv](https://arxiv.org/abs/2211.09382)
+- **HERB** (Gojko Perovic, Nuno F. Duarte, Atabak Dehban, Gonçalo Teixeira, Egidio Falotico, José Santos-Victor; arXiv 2504.16595, IEEE/ASME AIM 2026). Secuencia aprendida de demostraciones humanas + colocación con SAC sobre heightmap (x, y, θ) con recompensa de compactación y estabilidad. 10 M pasos en unas 9 h en una A30. Dataset BoxED. — [arXiv HTML](https://arxiv.org/html/2504.16595)
+- **OPA-Pack** y **PackLab** (LLM/VLM): ver punto 1. Ambos usan búfer; PackLab necesita un modelo de 9B parámetros y 8 GPUs para entrenar. — [2505.13339](https://arxiv.org/html/2505.13339), [2609.23784](https://arxiv.org/html/2609.23784)
+- **So-Pack / Multi-Heuristic Robotic Bin Packing of Regular and Irregular Objects** (Tim Nickel, Richard Bormann, Kai O. Arras; ICRA 2025). So-Pack es una heurística "generalista" para objetos irregulares, integrada en un planificador multi-heurística ponderado. — [Fraunhofer](https://publica.fraunhofer.de/entities/publication/29339f04-a6bc-4d10-b3dc-76bcb0fc097e). Su sucesor, **Snuggle-Pack** (IROS 2025), lo acelera (solo vi el título y el DOI en Semantic Scholar).
+
+### Inferences
+- **La idea más aplicable** en nuestro hardware y sin reentrenar es **sumar a la heurística lineal aprendida (o al Q de IR-BPP) un término tipo SDF-Pack**: la distancia media o truncada del objeto colocado a las superficies ya ocupadas, calculada sobre un TSDF de vóxeles de 1 cm del contenedor. Aviso: el estudiante ya probó 13 features de heightmap y fallaron en Kitchen. Un SDF 3D capta huecos bajo voladizos, que un heightmap 2.5D no ve. Esto es una hipótesis, no un resultado publicado en estos datasets.
+- PPN-Pack sugiere el patrón inverso: **usar la red de IR-BPP como filtro** (top-K por Q) y re-rankear con la heurística SDF. Es barato con 1 objeto y ≤500 candidatos.
+- El "post-release push" de Gripper-Aware y el refinamiento continuo de SOPO-CD sugieren **refinar localmente la pose elegida (x, y, yaw continuos) para maximizar el contacto**. Es distinto de "candidatos más finos", que no sirvió según la Tabla 7 de IR-BPP y los intentos del estudiante: aquí se optimiza un objetivo de compactación continuo en vez de tomar una grilla más densa. Tampoco está probado en estos datasets.
+- Difusión y VLM: no encontré ningún trabajo con difusión aplicada a colocar objetos 3D irregulares online. Los métodos con VLM exigen búfer o modelos de miles de millones de parámetros, así que **no son aplicables** en una GTX 1660 de 6 GB.
+
+### Gaps
+- No obtuve los números completos de SDF-Pack (tablas del PDF) ni sé si su código es público; arXiv no enlaza ningún repositorio.
+- No pude ver si So-Pack o Snuggle-Pack publican números de densidad comparables.
+
+## 4. ¿Hay resultados estrictamente online (1 objeto) para formas irregulares por encima de IR-BPP?
+
+### Takeaway
+**No encontré ninguno.** Todas las mejoras sobre IR-BPP en la literatura usan búfer o elección del objeto (OPA-Pack, PackLab), métricas o benchmarks distintos, o son offline (Differentiable Packing). En el escenario 1-objeto con física y los datasets de IR-BPP, la cifra del paper (General 44,5 / BlockOut 71,0 / Kitchen 39,2 / ABC 34,0) sigue siendo el estado del arte publicado que pude verificar.
+
+### Cited Findings
+- OPA-Pack, el más cercano en caja (32×32×30) y en física, queda **por debajo** de IR-BPP en compactación (0,413 vs 0,420) y usa búfer de 10. — [arXiv HTML](https://arxiv.org/html/2505.13339)
+- PackLab le gana a IR-BPP pero con búfer de 3 a 10 objetos y elección conjunta de objeto y colocación. — [arXiv HTML](https://arxiv.org/html/2609.23784)
+- SOPO-CD, Gripper-Aware y Differentiable Packing no reportan comparación con IR-BPP. — [2608.25162](https://arxiv.org/abs/2608.25162), [2609.22062](https://arxiv.org/abs/2609.22062), [2606.16333](https://arxiv.org/abs/2606.16333)
+
+### Inferences
+- La mejora de **+2,3 puntos en BlockOut con 1 objeto, confirmada en las semillas 101–200, ya es un resultado por encima de lo publicado** en ese escenario. Vale la pena presentarla como tal, citando que OPA-Pack y PackLab no cubren este escenario.
+- Para Kitchen, la literatura apunta a heurísticas de geometría 3D densa (SDF, sphere-trees, convexos) más que a variar la red o a simular más. Kitchen tiene objetos cóncavos (tazas, bowls) donde el heightmap 2.5D y el casco convexo pierden información. Es una inferencia razonada, no un dato publicado.
+
+### Gaps
+- La cobertura de "cited by" de Semantic Scholar puede estar incompleta (38 vs unas 28 a 33 según otras fuentes; sí incluye 2026). No consulté directamente la lista "Cited by" de Google Scholar ni la de ACM.
+- No verifiqué que existan repositorios de código para SDF-Pack, PPN-Pack ni OPA-Pack (el dataset de OPA "se publicará al aceptarse"). PackLab dice tener código en GitHub `Correr-Zhou/PackLab`, pero no abrí el repo.

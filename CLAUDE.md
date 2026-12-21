@@ -1,22 +1,22 @@
 # Contexto del proyecto para Claude Code
 
-Este archivo resume todo lo hecho hasta el 11-12-2026 en sesiones con Claude (claude.ai). Léelo antes de trabajar en este repositorio.
+Resumen del proyecto al 21-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
 
 ## 1. Usuario y forma de trabajar
 
 - **Usuario:** Sergio Codoceo, estudiante PUCV, grupo G1 («integrante 2» en el documento del grupo). Solo él trabaja en este repositorio; el resto del grupo usa otros repositorios.
-- **Idioma:** español (Chile). Explicaciones simples y concretas, sin tecnicismos innecesarios. Si algo es una estimación y no un dato medido, decirlo.
-- **Equipo:** Intel Core i3 de 10.ª generación (4 núcleos / 8 hilos), NVIDIA GTX 1660 (6 GB, CUDA), **CachyOS** (Linux basado en Arch; shell por defecto fish).
-- **Decisión de cómputo:** no se usan servidores externos. No se reentrena IR-BPP (≈48 h con 16 procesos en el paper; en el i3 sería más de una semana, estimado). Se trabaja con los **modelos preentrenados**.
+- **Idioma:** español (Chile), también en las respuestas. Explicaciones simples y concretas, sin tecnicismos innecesarios. Si algo es una estimación y no un dato medido, decirlo.
+- **Equipo:** Intel Core i3 de 10.ª generación (4 núcleos / 8 hilos), 16 GB de RAM, NVIDIA GTX 1660 (6 GB, enlace PCIe ×2 inestable: la física corre en CPU), **CachyOS** (Arch). Todo el proyecto está en el SSD de 480 GB (`/home`); el disco de 1 TB (`/mnt/datos`) es mecánico y no se usa.
+- **El PC se usa solo para experimentos:** usar todos los recursos, corriendo en paralelo todo lo que no cambie los resultados. Los experimentos pueden durar horas; correrlos completos, sin recortar.
+- **Prioridad:** subir la utilización. Desde el 16-12 el límite de 1 s por objeto no importa por ahora.
+- **Reglas fijas:** un solo objeto a la vista (sin buffer). Conservar el rescate al final (`--rescue 32`) y reportar su aporte aparte. Las acciones extra del robot (empujar, reacomodar) se reportan aparte de IR-BPP.
 
-## 2. Objetivo de la investigación
+## 2. Objetivo
 
-Mejorar el rendimiento de **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Skills for Online Packing of General 3D Shapes*, ACM TOG, arXiv 2212.02094) en 3D Bin Packing **online** con objetos irregulares y física, en ~2 meses, y escribir un paper.
+Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Skills for Online Packing of General 3D Shapes*, ACM TOG, arXiv 2212.02094) en 3D Bin Packing **online** con objetos irregulares y física, y escribir un paper. Se busca un método que sirva para **todos** los datasets, no solo para uno.
 
-- **Métrica principal:** utilización (volumen de objetos / volumen del contenedor). Decisión cerrada.
-- **Segundo objetivo (desde el 10-12):** bajar el **tiempo**. Reportar dos números: tiempo de decisión por objeto y tiempo total por secuencia.
-- **Restricción:** menos de ~1 s de decisión por objeto.
-- **Fragilidad:** era el enfoque inicial (07-12); está en pausa, posible extensión.
+- **Métrica:** utilización (volumen de objetos / volumen del contenedor).
+- **Cómputo:** no se reentrena IR-BPP desde cero (≈48 h con 16 procesos en el paper). Sí se permite seguir entrenando los modelos de los autores (ajuste fino).
 
 ## 3. IR-BPP en datos (del paper)
 
@@ -25,7 +25,7 @@ Mejorar el rendimiento de **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physic
 | Contenedor | 32 × 32 × 30 cm, mapa de alturas de 1 cm |
 | Objeto | Nube de 1024 puntos |
 | Rotaciones | Solo eje vertical, pasos de π/4 (8) |
-| Candidatos | Vértices convexos de regiones factibles; tope 500 (se observan hasta 868). Si sobran, el código conserva los 500 más bajos en altura (`binPhy.py`, ~línea 211) |
+| Candidatos | Vértices convexos de regiones factibles, grilla de 2 cm; tope 500 (se observan hasta 868). Si sobran, el código conserva los 500 más bajos (`binPhy.py`, ~línea 211) |
 | Algoritmo | Rainbow DQN, simulación PyBullet hasta el reposo |
 | Utilización online | General 44,5 % · BlockOut 71,0 % · Kitchen 39,2 % · ABC 34,0 % |
 | Con buffer de 10 | General 55,7 % · BlockOut 78,0 % · Kitchen 57,8 % |
@@ -33,116 +33,125 @@ Mejorar el rendimiento de **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physic
 | Tiempo de decisión | 0,02 a 0,04 s por objeto |
 | Evaluación estándar | 2000 secuencias por dataset (`test_sequence.pt`) |
 
-## 4. Contenido de este repositorio
+## 4. Contenido del repositorio
 
 | Ruta | Qué es |
 |---|---|
-| `IR-BPP/` | Copia del código oficial (https://github.com/alexfrom0815/IR-BPP, commit `0951c4c`, 21-01-2026, licencia MIT), sin cambios salvo quitar imágenes del README |
-| `a5/lookahead.py` | Idea principal **«probar antes de soltar»** (en notas antiguas: «A5») |
-| `evaluate_a5.py` | Evalúa IR-BPP con y sin la idea en las mismas secuencias; guarda `resultados/<nombre>/episodios.csv` y `resumen.json` |
-| `tests/test_restore.py` | Prueba guardar/restaurar con PyBullet real (sin datasets) |
-| `experimentos/protocolo.md` | Plan de experimentos E0–E6 |
-| `README.md` | Instalación y uso |
+| `IR-BPP/` | Código oficial (https://github.com/alexfrom0815/IR-BPP, commit `0951c4c`, licencia MIT), sin cambios salvo quitar imágenes del README. Datasets en `IR-BPP/dataset/{kitchen,blockout,general,abc}` y modelos en `IR-BPP/models/<dataset>_online.pt` (no van al repositorio) |
+| `evaluate_a5.py` | Evaluación principal: IR-BPP con o sin cada técnica, en las mismas cajas. Guarda `resultados/<nombre>/episodios.csv` y `resumen.json`. Reinicia PyBullet en cada caja (`--keep-physics` conserva el comportamiento viejo) |
+| `a5/` | Técnicas: `lookahead.py` («probar antes de soltar» y guardar/restaurar estado), `rollout.py`, `rescue.py`, `refine.py`, `fine_candidates.py`, `faces.py`, `clouds.py`, `geometry.py` y `geoq.py` (pesos aprendidos), `local_physics.py`, `sdf.py` (TSDF tipo SDF-Pack), `push.py` (empuje) |
+| `experimentos/correr_tramos.sh` | Corre `evaluate_a5.py` por tramos en paralelo y retoma lo que falte |
+| `experimentos/comparar_dev.py` | Compara dos corridas caja por caja (media, error estándar, mejores/peores) |
+| `experimentos/geometria/` | Simulador sin física en C (`motor.c`), aprendizaje de pesos, barridos sin física o con física rápida (`aprender_q.py`, `barrido_*.py`) |
+| `experimentos/ajustar_red.py`, `ajuste_b*.sh` | Ajuste fino de la red de IR-BPP con física |
+| `experimentos/cola_*.sh` | Colas de experimentos para lanzar con systemd (sección 6) |
+| `tests/` | Pruebas: guardar/restaurar, rescate, grilla fina, caras, nubes, ajuste, rollouts |
+| `research_notes/`, `reports/` | Notas de lectura e informes de investigación (sin commit) |
 
 ### Archivos clave de IR-BPP
 - `IR-BPP/tools.py` → `test()`: bucle de evaluación (`dqn.act(state, mask)` + `env.step(action)`); `get_mask_from_state`, `registration_envs`.
 - `IR-BPP/agent.py` → `act()`: valores Q distribucionales (`(online_net(state) * support).sum(2)`) y argmax.
 - `IR-BPP/environment/physics0/binPhy.py` → `PackingGame`: `reset(index)`, `cur_observation()` (genera candidatos y **el siguiente objeto real**), `step()` (coloca, simula, actualiza mapa de alturas, avanza la cola).
-- `IR-BPP/environment/physics0/Interface.py` → wrapper PyBullet (`addObject`, `simulateToQuasistatic`, `disableObject`, listas `objs`, `objsDynamic`, `meshDict`).
-- `IR-BPP/environment/physics0/space.py` → `Space`: `heightmapC`, `shot_whole()` (rayos, `numThreads=16`), `get_possible_position()`.
+- `IR-BPP/environment/physics0/Interface.py` → wrapper PyBullet. El mundo está escalado ×100 y la gravedad es −10.
+- `IR-BPP/environment/physics0/space.py` → `Space`: `heightmapC`, `shot_whole()`, `get_possible_position()`.
 - En evaluación `globalView = True`: los objetos ya colocados siguen dinámicos y pueden moverse.
+- En `kitchen/id2shape.pt` cada id es un objeto en una pose estable.
 
 ### Errores conocidos del código original
 - `elementWise` no está declarado en `arguments.py`, pero solo se lee si no hay `--selectedAction`.
-- `only_simulate_current` **sí** está declarado (`--only-simulate-current`, apagado por defecto). Según el paper (sección 3.4.2) se entrenó con los objetos ya puestos **fijos** y se evalúa con todos moviéndose, aunque el comando del README no incluye esa opción.
+- `only_simulate_current` está declarado (`--only-simulate-current`, apagado por defecto). El paper entrena con los objetos ya puestos fijos y evalúa con todos moviéndose.
 - El README de IR-BPP dice `--data_name`, pero el código lee `--dataset`.
 
-## 5. La idea principal: «probar antes de soltar»
+## 5. Cómo se evalúa (convenciones)
 
-Sin reentrenar, en cada objeto:
-1. La red de IR-BPP da un Q a cada candidato; se toman los K mejores (`--rank q`) o los K más bajos (`--rank height`, baseline incómodo).
-2. Para cada uno: `save_state` → `step` sobre el entorno base → medir → `restore_state` (quita cuerpos nuevos, `p.restoreState` o reposición de poses con velocidad cero, restaura `space`, `item_creator` y listas).
-3. Puntaje = recompensa + γ · valor del contenedor; se ejecuta el mejor. Si el objeto termina el episodio (no cabe), puntaje −1e6.
+- **Comando base** (Kitchen, como E0):
+  ```bash
+  CUDA_VISIBLE_DEVICES= TRAMO=1 experimentos/correr_tramos.sh NOMBRE 41 60 --k 1 --rescue 32
+  # otros datos: DATOS=blockout GIROS=4 ... ; otra red: MODELO=ruta.pt ...
+  ```
+- **Cajas:** desarrollo en las **41–60** (o 41–100); confirmación en cajas nuevas, **101–200**. Las cajas ≥ 1001 o ≥ 5001 se usan para aprender pesos sin física y nunca para evaluar.
+- **Regla de éxito, fijada antes de ver resultados:** mejora de al menos **+1 punto** y más de **2 errores estándar**, caja por caja frente a IR-BPP en las mismas cajas. Lo que gana en desarrollo se confirma en 101–200.
+- **Referencias guardadas:** `E0_dev` (IR-BPP con rescate, física completa, cajas 41–100, `TRAMO=1`). Comparar solo corridas con el mismo `TRAMO`, porque cambia el azar de la red.
+- **Ruido:** la física es caótica; una caja puede variar varios puntos. Para ver +1 punto hacen falta unas 100 cajas.
+- **Física:** `--physics full` (original) para resultados finales; `--physics fast` (LCP_SI, ~9× más rápida en Kitchen, +0,1 ± 0,9 puntos frente a la original) para explorar; `none` sin física. **En Kitchen, lo que gana sin física no se traslada a la física (ver sección 7): validar siempre con física.**
+- **Comparar:** `python experimentos/comparar_dev.py NOMBRE E0_dev`.
 
-Puntaje del contenedor (`--value`), **nunca usa el siguiente objeto real** (sería trampa, dejaría de ser online):
-- `none`: solo recompensa. Como todos los candidatos estables suman el mismo volumen, equivale a «IR-BPP evitando caídas».
-- `heightmap` (principal): premia contenedor bajo y parejo (`-(altura media + beta·rugosidad)`, escalado ×10).
-- `q`: promedio del mejor Q de la red para 3 objetos al azar del dataset (más lento).
+## 6. Cómo se corren los experimentos largos
 
-**Estado:** escrito pero **nunca ejecutado con IR-BPP real**. La lógica de guardar/restaurar solo se probó con un simulador falso. Probablemente haya errores en la primera corrida: depurar con calma.
+- Con systemd de usuario, para que sobrevivan al cierre de la terminal:
+  `systemd-run --user --unit=NOMBRE --collect [-p MemoryMax=5G] ~/3d-Bin-Packing/experimentos/cola_X.sh`.
+  Todas las colas guardan caja por caja: relanzarlas retoma donde quedaron (también tras apagar el PC).
+- **No matar el PID principal de una unidad:** systemd detiene toda la unidad y se pierden las cajas a medias. Detener con `systemctl --user stop NOMBRE`.
+- **Memoria:** General y ABC usan ~4 GB por proceso (nubes de 100 000 puntos, ya en float32); Kitchen ~1,6 GB. El ajuste de la red usa ~7,7 GB. systemd-oomd ya mató un ajuste una vez: a las colas secundarias ponerles `MemoryMax` y `OOMScoreAdjust=500`.
+- Python del proyecto: `~/miniconda3/envs/irbpp/bin/python` (Python 3.7, torch 1.13, pybullet 3.2.1).
+- Registros en `resultados/logs/`. Hay un widget de escritorio con el avance (`~/.local/share/progreso-widget/widget.py`, función `tareas()`); al lanzar una tarea nueva, agregarla ahí.
 
-## 6. Plan de experimentos (tabla también en el Google Doc, pestaña Experimentos)
+## 7. Resultados hasta el 21-12
 
-| # | Configuración | Opciones | Datos |
-|---|---|---|---|
-| E0 | IR-BPP original | `--k 1` | Kitchen, 20 y luego 200 secuencias (esperado ≈39,2 %) |
-| E1 | Sanidad de restore | `--k 1 --force-trial` | Kitchen, 20; debe igualar E0 |
-| E2 | Solo recompensa | `--k 3/5/10 --value none` | Kitchen, 200 |
-| E3 | Regla de altura (principal) | `--k 3/5/10 --value heightmap` | Kitchen, 200 |
-| E4 | Valor con la red | `--k 5 --value q --samples 3` | Kitchen, 200 |
-| E5 | Baseline incómodo | `--k 5 --rank height --value heightmap` | Kitchen, 200 |
-| E6 | Evaluación final | mejor de E2–E4 vs E0 y E5 | 4 datasets, 2000 |
+Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2 %); en las cajas 41–60, 42,4 % con física original y 41,7 % con física rápida.
 
-Éxito: +2–3 puntos de utilización sobre E0 en Kitchen, con <1 s por decisión. Reportar media y error estándar; misma secuencia de inicio (`--start-index 1`).
+| Técnica | Resultado | Estado |
+|---|---|---|
+| «Probar antes de soltar» (E2–E5, 3 o 5 candidatos) | −0,4 a −0,6 puntos; sin la red, −7,5 | Descartada |
+| Simular hasta el final con futuros al azar (`--rollouts`) | Piloto: 0,00 ± 0,07 por decisión | Descartada |
+| Red + huecos tapados | −1,5 ± 0,9 | Descartada |
+| Promedio en 4 giros (`--rot-avg`) | −2,3 ± 1,0 | Descartada |
+| Rescate al final (`--rescue 32`) | Salva ~1 de 20 cajas, +0,4 ± 0,4 | Se conserva siempre |
+| Ajuste fino de la pose (`--refine`), grilla de 1 cm (`--fine`) | +0,01 ± 0,53 (1–40) | Descartadas |
+| Elegir la cara de apoyo (`--faces`) | −1,0 a −1,3 | Descartada |
+| Corregir nubes de objetos cóncavos (`--fix-clouds`) | −0,4 ± 1,1 | Descartada |
+| **Pesos aprendidos sin física** (13 medidas, `--geo-weights`) | **BlockOut +2,28 ± 0,53 en 101–200** (72,4 % vs 70,1 %); General +0,19 ± 0,73, ABC +0,41 ± 0,49, Kitchen pierde | Solo sirve en BlockOut (poliominós) |
+| Red + 13 medidas en Kitchen (`--geoq-weights`) | Ninguna medida ayuda (mejor +0,14 ± 0,42) | Descartada |
+| Juntar la red de Kitchen con la de General (peso 0,25) | Sin física +0,66 ± 0,29; con física −0,07 ± 0,38 (160 cajas) | Descartada |
+| Ajuste B: 10 000 objetos más de entrenamiento con física | −0,58 ± 0,72 (60 cajas) | Descartado |
+| TSDF tipo SDF-Pack (`a5/sdf.py`, física rápida, 41–60) | SDF-Pack puro −4,8 (Kitchen), −9,0 (BlockOut); HM −15 y −24; junto a la red, entre −0,1 y +1,0 (ruido) | Faltan General y ABC |
+| Empuje v1 (bajar el mapa de alturas) | −13,0 ± 5,1 en 4 cajas; empujaba en el 94 % de los pasos | Descartado |
+| Empuje v2 (nota Q del objeto siguiente + filtro de 10°) | Cajas 41 y 45: 38,1 / 34,7 vs 37,5 / 41,2 | En prueba (41–60, umbrales 0,02 y 0,05) |
+| Ajuste B v2: 60 000 objetos, física rápida, red cada 10 000 | — | En curso |
 
-## 7. Plan de 8 semanas y siguientes ideas
+Hallazgos que conviene recordar:
+- En las cajas cerradas de Kitchen, 29,5 % del volumen queda en huecos tapados. La caja se cierra cuando llega un objeto grande que ya no cabe.
+- La física **ayuda** a IR-BPP: sin física 37,8 %, con física 42,4 % (+4,6 ± 1,4, las 20 cajas 41–60). Los objetos se asientan al caer.
+- En 50 de 54 objetos cóncavos de Kitchen la nube de puntos es ~17 % más grande que la malla.
 
-| Semanas | Trabajo |
-|---|---|
-| 1–2 | Instalar, reproducir IR-BPP (E0, E1), profiling con `cProfile` y diagnóstico de pérdidas (A1) |
-| 3–4 | «Probar antes de soltar» (E2–E5), **guardando cada prueba** para entrenar B2 |
-| 5 | B2 (predictor de estabilidad) para filtrar candidatos antes de simular; optimizaciones de código según el profiling |
-| 6 | Si sigue lento: B1 (destilación). Si no: A3 (más candidatos con pre-ranking) o A6 (ajuste fino de la pose) |
-| 7–8 | Evaluación completa y redacción |
+## 8. Ideas pendientes
 
-Ideas (estado «por probar»):
-- **A1** diagnóstico + profiling · **A2** simetrías del contenedor · **A3** más candidatos con pre-ranking · **A4** rotaciones π/8 · **A6** ajuste fino de pose.
-- **B2 predictor de estabilidad** (recomendado para tiempo): red pequeña que predice estabilidad/estado del contenedor sin simular; los datos salen gratis de las pruebas de «probar antes de soltar».
-- **B1 destilación:** red rápida que imita a «probar antes de soltar»; solo si sigue siendo lento.
-- **B3** ajuste corto con RL: no conviene en el i3.
-- Optimizaciones de código candidatas (medir antes): actualizar el mapa de alturas solo localmente en vez de `shot_whole`; `numThreads=16` en `rayTestBatch` con 4 núcleos; pasos de `simulateToQuasistatic`; espera activa en modo no bloqueante.
+- **Empuje v3** (si la v2 muestra señal): velocidades 2, 5 y 8 cm/s en vez de 3 y 10 (a 10 cm/s el objeto se desliza hasta 7,5 cm e inclina algo en 1 de cada 4 o 5 pruebas), umbral alto, quizás 8 direcciones.
+- **Reacomodo dentro de la caja (respaldo fuerte si se descarta todo):** cuando el objeto no cabe, mover uno ya puesto y accesible a un lugar temporal encima de la pila (puede sobresalir mientras quede estable), colocar el nuevo y reubicar el movido dentro del límite; si no cabe, deshacer. Inspirado en PUN (Song et al., CoRL 2023) y en el reacomodo estable de arXiv 2507.09123, que solo usan cajas. Primer paso: medir el techo sin física en los cierres de `E0_dev`.
+- **Medida de cabida para objetos grandes** (tipo MACS / Sum-of-Squares) junto a la nota de la red.
+- Diagnóstico: cuándo se perdió el último lugar donde cabía el objeto que cerró la caja.
 
-Pendiente ofrecido: agregar a `a5/lookahead.py` el registro de cada prueba (estado, candidato, estable sí/no, recompensa, mapa resultante) para el dataset de B2.
+## 9. Estado del arte relevante
 
-## 8. Instalación en CachyOS (en curso el 11-12)
+- Búsqueda al decidir con **cajas** y casi siempre con objetos futuros conocidos: MCTS en Zhao 2021 y CDRL (2022b); Puche y Lee 2022; PCT con MCTS (arXiv 2504.04421); Fang et al. 2026 (arXiv 2601.02649).
+- Irregulares: SDF-Pack (Pan et al., IROS 2023, arXiv 2307.07356; TSDF desde el mapa de alturas, +3,9 % sobre HM con buffer 1); Wang y Hauser (HM); Huang et al. 2022 (arXiv 2211.09382, offline); OPA-Pack 2025 (compacidad 0,413 vs 0,420 de IR-BPP); Angelini y Carricato 2026 (SDF + CMA-ES, ~25 s/objeto); RASP 2025.
+- Reacomodo: PUN (Song et al., CoRL 2023) y arXiv 2507.09123, ambos con cajas. GOPT (arXiv 2409.05344) describe MACS. AR2L (NeurIPS 2023) optimiza el peor caso pero requiere reentrenar.
+- Notas largas por tema en `research_notes/Técnicas para mejorar IR-BPP/`.
+
+## 10. Instalación (ya hecha)
 
 ```bash
-nvidia-smi
-sudo pacman -S --needed git base-devel spatialindex
-# Miniconda: https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh  (en fish: conda init fish)
-git clone https://github.com/bejnaj/3d-Bin-Packing.git && cd 3d-Bin-Packing
 conda create -n irbpp python=3.7.7 -y && conda activate irbpp
 pip install -r IR-BPP/requirements.txt      # torch 1.13.0, pybullet 3.2.1 (se compila), rtree 0.9.7…
-python -c "import torch, pybullet, trimesh, cv2; print(torch.__version__, torch.cuda.is_available())"
 python tests/test_restore.py
 ```
+Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 
-Luego: descargar datasets (Kitchen primero) a `IR-BPP/dataset/<nombre>/` y modelos preentrenados a `IR-BPP/models/` (enlaces de Google Drive en `IR-BPP/README.md`), y correr E0:
+## 11. Dónde está el resto (fuera del repositorio)
 
-```bash
-python evaluate_a5.py --k 1 --episodes 20 --dataset kitchen \
-  --locmodel IR-BPP/models/<modelo_kitchen> --device 0 \
-  --samplePointsNum 1024 --selectedAction 500 --resolutionA 0.02 --resolutionH 0.01
-```
-
-## 9. Estado del arte relevante para el paper
-
-- Búsqueda al decidir ya existe con **cajas** y casi siempre con objetos futuros conocidos: MCTS en Zhao 2021 y CDRL (2022b); Puche y Lee 2022 (buffer + simetrías); planificación sobre PCT (Zhao et al. 2025, arXiv 2504.04421); Fang et al. 2026 (arXiv 2601.02649, MCTS + crítico, +4 %).
-- No se encontró búsqueda al decidir sobre IR-BPP en online puro, ni destilación en packing irregular (búsqueda del 10-12-2026). La novedad es aplicarlo a irregulares con física; citar esos trabajos.
-- Otros: OPA-Pack 2025 (fragilidad sobre IR-BPP, compacidad 0,413 vs 0,420); Angelini y Carricato 2026 (SDF + CMA-ES, ~25 s/objeto); RASP 2025 (45 % vs 51,9 % de IR-BPP en sus datasets); PCT 2022 (75,8 % con cajas); CDRL 70,9 %.
-
-## 10. Dónde está el resto (fuera del repositorio)
-
-- **Google Doc «G1 – Combinatoria»** (id `1PU5VBcS5j78Pk9mXzyTmJ5g2O641u_sdiqZVHAP9bX8`): pestañas Resumen (sección de Sergio), Bitácora · integrante 2 (la más reciente arriba; solo días hábiles, sin entradas de sábado ni domingo; formato Hice / Resultado / Sigue / Trabado en; en el texto usar «probar antes de soltar», no «A5»), Experimentos · integrante 2 (tabla E0–E6), Lecturas · 3d Bin Packing (fichas; los papers que no sirven se anotan con el porqué, no se borran).
-- **Borrador del paper** (intro, estado del arte, referencias): https://claude.ai/artifact/GS95QvpNaZzYDYTiQtbaVQ — verificar autores de Ha (2017), CDRL (2022b) y OPA-Pack (2025).
+- **Google Doc «G1 – Combinatoria»** (id `1PU5VBcS5j78Pk9mXzyTmJ5g2O641u_sdiqZVHAP9bX8`): pestañas Resumen (sección de Sergio), Bitácora · integrante 2, Experimentos · integrante 2 y Lecturas · IR-BPP Sergio Codoceo.
+  - Bitácora: la entrada más reciente arriba, solo días hábiles; lo del fin de semana va en la entrada del lunes, marcado «(sábado 19)». Formato: título «DD de diciembre · Sergio Codoceo» y viñetas Hice / Resultado / Sigue / Trabado en. Escribir «probar antes de soltar», no «A5».
+  - Antes de editar, respaldar el documento completo en `~/Documentos/G1-respaldos/`.
+- **Borrador del paper:** https://claude.ai/artifact/GS95QvpNaZzYDYTiQtbaVQ — verificar autores de Ha (2017), CDRL (2022b) y OPA-Pack (2025).
 - **Síntesis de los papers:** https://claude.ai/artifact/FTNqMHJ2MwAYijcCAYEFyc
-- **Guía de factibilidad (rellenada):** https://claude.ai/artifact/22p5NT9UrJQNRF7xZSq9na — conclusión: factible si se mejora la decisión sin reentrenar.
+- **Guía de factibilidad:** https://claude.ai/artifact/22p5NT9UrJQNRF7xZSq9na
+- **Repositorio público:** https://github.com/bejnaj/3d-Bin-Packing
 
-## 11. Pendientes
+## 12. Pendientes
 
-- [ ] Terminar la instalación en CachyOS y correr `tests/test_restore.py`.
-- [ ] Descargar Kitchen y su modelo; correr E0 (20 y 200 secuencias) y E1.
-- [ ] Profiling con `cProfile` y diagnóstico (A1).
-- [ ] Registrar cada prueba de «probar antes de soltar» para B2.
-- [ ] Correr E2–E5 y llenar la tabla de Experimentos y la bitácora.
+- [ ] Empuje v2 en 41–60 (umbrales 0,02 y 0,05) y, si mejora, confirmarlo en 101–200.
+- [ ] TSDF en General y ABC.
+- [ ] Ajuste B v2: elegir la mejor red en 41–60 y confirmarla en 101–200.
+- [ ] Pestaña Experimentos y guía de seguimiento con los resultados del 19 y 21-12.
+- [ ] Commit del código del 21-12 (empuje v2 y colas) y push de los commits pendientes.
 - [ ] Verificar las referencias marcadas en el borrador del paper.
