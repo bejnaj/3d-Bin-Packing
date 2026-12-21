@@ -150,16 +150,19 @@ fn hilo_red(url: String, compartido: Arc<Mutex<Compartido>>) {
 }
 
 fn color_de(nombre: &str) -> Srgba {
+    // Tonos cartón: el color no significa nada, así que solo varía la luminosidad.
+    const CARTON: [(u8, u8, u8); 5] = [(0x8f, 0x85, 0x76), (0x9c, 0x92, 0x83), (0x7f, 0x76, 0x6a), (0xa8, 0x9f, 0x90), (0x87, 0x7e, 0x71)];
     let mut h: u32 = 0;
     for c in nombre.bytes() {
         h = h.wrapping_mul(31).wrapping_add(c as u32);
     }
-    let t = (h % 360) as f32 / 360.0;
-    // tonos pastel
-    let f = |k: f32| ((((t + k) * 6.0) % 6.0 - 3.0).abs() - 1.0).clamp(0.0, 1.0);
-    let (r, g, b) = (f(0.0), f(2.0 / 3.0), f(1.0 / 3.0));
-    let p = |v: f32| (180.0 + 60.0 * v) as u8;
-    Srgba::new(p(r), p(g), p(b), 255)
+    let (r, g, b) = CARTON[(h % 5) as usize];
+    Srgba::new(r, g, b, 255)
+}
+
+fn coma(v: f64, d: usize) -> String {
+    let t = format!("{:.*}", d, v.abs()).replace('.', ",");
+    if v < 0.0 { format!("−{t}") } else { t }
 }
 
 fn material(ctx: &Context, c: Srgba) -> PhysicalMaterial {
@@ -185,15 +188,16 @@ fn construir(ctx: &Context, e: &Estado, mallas: &HashMap<String, (Vec<Vec3>, Vec
     let mut v = Vec::new();
     let d = if e.contenedor.len() >= 3 { vec3(e.contenedor[0], e.contenedor[1], e.contenedor[2]) } else { vec3(32.0, 32.0, 30.0) };
     let rosa = Srgba::new(245, 194, 231, 255);
+    let borde = Srgba::new(58, 65, 82, 255);
     let esq = [vec3(0.0, 0.0, 0.0), vec3(d.x, 0.0, 0.0), vec3(d.x, d.y, 0.0), vec3(0.0, d.y, 0.0)];
     for i in 0..4 {
         let (a, b) = (esq[i], esq[(i + 1) % 4]);
         let up = vec3(0.0, 0.0, d.z);
-        v.push(barra(ctx, a, b, 0.12, rosa));
-        v.push(barra(ctx, a + up, b + up, 0.12, rosa));
-        v.push(barra(ctx, a, a + up, 0.12, rosa));
+        v.push(barra(ctx, a, b, 0.1, borde));
+        v.push(barra(ctx, a + up, b + up, 0.1, borde));
+        v.push(barra(ctx, a, a + up, 0.1, borde));
     }
-    let mut piso = Gm::new(Mesh::new(ctx, &CpuMesh::square()), material(ctx, Srgba::new(49, 48, 72, 255)));
+    let mut piso = Gm::new(Mesh::new(ctx, &CpuMesh::square()), material(ctx, Srgba::new(17, 20, 28, 255)));
     piso.set_transformation(Mat4::from_translation(vec3(d.x / 2.0, d.y / 2.0, -0.02)) * Mat4::from_nonuniform_scale(d.x / 2.0, d.y / 2.0, 1.0));
     v.push(piso);
     for o in &e.objetos {
@@ -211,8 +215,8 @@ fn construir(ctx: &Context, e: &Estado, mallas: &HashMap<String, (Vec<Vec3>, Vec
         }
     }
     for (i, c) in e.candidatos.iter().enumerate() {
-        let col = if i == 0 { Srgba::new(249, 226, 175, 255) } else { Srgba::new(137, 180, 250, 255) };
-        v.push(bola(ctx, vec3(c.x, c.y, c.z + 0.6), if i == 0 { 0.7 } else { 0.4 }, col));
+        let col = if i == 0 { rosa } else { Srgba::new(122, 130, 150, 255) };
+        v.push(bola(ctx, vec3(c.x, c.y, c.z + 0.6), if i == 0 { 0.6 } else { 0.35 }, col));
     }
     if let Some(emp) = &e.empuje {
         let inicio = emp.get("inicio").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|v| v.as_f64()).map(|v| v as f32).collect::<Vec<_>>());
@@ -226,7 +230,7 @@ fn construir(ctx: &Context, e: &Estado, mallas: &HashMap<String, (Vec<Vec3>, Vec
                             continue;
                         }
                         let valido = !t.get(0).map(|x| x.is_null()).unwrap_or(true);
-                        let col = if elegido == Some(i as i64) { rosa } else if valido { Srgba::new(166, 227, 161, 255) } else { Srgba::new(243, 139, 168, 255) };
+                        let col = if elegido == Some(i as i64) { rosa } else if valido { Srgba::new(163, 169, 184, 255) } else { Srgba::new(229, 72, 77, 255) };
                         v.push(barra(ctx, vec3(ini[0], ini[1], ini[2]), vec3(f[0], f[1], f[2]), 0.15, col));
                     }
                 }
@@ -239,8 +243,8 @@ fn construir(ctx: &Context, e: &Estado, mallas: &HashMap<String, (Vec<Vec3>, Vec
 fn panel(ui: &mut egui::Ui, e: Option<&Estado>, a: Option<&Avance>, error: Option<&String>, compacto: bool) {
     let rosa = egui::Color32::from_rgb(245, 194, 231);
     if let Some(e) = e {
-        ui.colored_label(rosa, format!("Caja {} · paso {}{}", e.caja, e.paso, if e.terminado { " (terminada)" } else { "" }));
-        ui.label(format!("Utilización {:.1} % · {} objetos · {}", e.utilizacion, e.objetos.len(), e.hora.get(11..).unwrap_or("")));
+        ui.label(egui::RichText::new(format!("{} % lleno", coma(e.utilizacion as f64, 1))).size(28.0).color(egui::Color32::from_rgb(238, 240, 245)));
+        ui.label(format!("Caja {} · paso {}{} · {} objetos · último dato {}", e.caja, e.paso, if e.terminado { " · terminada" } else { "" }, e.objetos.len(), e.hora.get(11..16).unwrap_or("")));
         if let Some(c) = &e.corrida {
             ui.small(c);
         }
@@ -255,20 +259,28 @@ fn panel(ui: &mut egui::Ui, e: Option<&Estado>, a: Option<&Avance>, error: Optio
             let frac = if t.total > 0.0 { (hecho / t.total).clamp(0.0, 1.0) } else { 0.0 };
             let vivo = t.estado == "active";
             ui.horizontal(|ui| {
-                ui.strong(&t.nombre);
-                ui.colored_label(if vivo { egui::Color32::from_rgb(166, 227, 161) } else { egui::Color32::from_rgb(243, 139, 168) },
-                                 if vivo { "corriendo" } else { t.estado.as_str() });
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                ui.painter().circle_filled(rect.center(), 4.0, if vivo { egui::Color32::from_rgb(76, 195, 138) } else { egui::Color32::from_rgb(229, 72, 77) });
+                ui.label(egui::RichText::new(&t.nombre).color(egui::Color32::from_rgb(238, 240, 245)));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.small(format!("{} de {}", hecho as i64, t.total as i64));
+                });
             });
-            ui.add(egui::ProgressBar::new(frac as f32).text(format!("{:.0} / {:.0}", hecho, t.total)));
+            ui.add(egui::ProgressBar::new(frac as f32).desired_height(4.0).fill(rosa));
+            if !vivo {
+                ui.colored_label(egui::Color32::from_rgb(229, 72, 77), "Detenida");
+            }
             if let Some(r) = &t.resultado {
-                let ee = r.ee.map(|x| format!(" ± {x:.2}")).unwrap_or_default();
-                ui.small(format!("vs IR-BPP ({} cajas): {:+.2}{} · {}↑ {}↓", r.cajas, r.dif, ee, r.mejor, r.peor));
+                let ee = r.ee.map(|x| format!(" ± {}", coma(x, 2))).unwrap_or_default();
+                let signo = if r.dif > 0.0 { "+" } else { "" };
+                let pl = |n: i64, a: &str| format!("{n} {a}{}", if n == 1 { "" } else { "es" });
+                ui.small(format!("{signo}{}{} puntos frente a IR-BPP en {} cajas · {}, {}", coma(r.dif, 2), ee, r.cajas, pl(r.mejor, "mejor"), pl(r.peor, "peor")));
             }
             if !compacto {
                 ui.add_space(4.0);
             }
         }
-        ui.small(format!("Memoria libre {} MB · carga {:.1}", a.memoria_mb.unwrap_or(0), a.carga));
+        ui.small(format!("memoria libre {} MB · carga {} / 8 hilos", a.memoria_mb.unwrap_or(0), coma(a.carga, 1)));
         if !compacto {
             if let Some(v) = &a.vigilancia {
                 ui.small(format!("Vigilante: {v}"));
@@ -281,9 +293,9 @@ fn panel(ui: &mut egui::Ui, e: Option<&Estado>, a: Option<&Avance>, error: Optio
         if let Some(e) = e {
             if !e.candidatos.is_empty() {
                 ui.separator();
-                ui.strong("Mejores lugares para el objeto que viene");
+                ui.label("Lugares candidatos para el objeto siguiente");
                 for (i, c) in e.candidatos.iter().take(6).enumerate() {
-                    ui.small(format!("{}. giro {}°, ({:.0}, {:.0}) cm, Q {:.3}", i + 1, c.giro * 45, c.x, c.y, c.q));
+                    ui.small(format!("{}. giro {}° · ({:.0}, {:.0}) cm · nota Q {}", i + 1, c.giro * 45, c.x, c.y, coma(c.q as f64, 3)));
                 }
             }
         }
@@ -336,14 +348,23 @@ fn main() {
         let dpr = fi.device_pixel_ratio;
         let mut ocupado = 0.0f32;
         gui.update(&mut fi.events, fi.accumulated_time, fi.viewport, dpr, |ui| {
-            let r = if widget {
-                egui::Panel::bottom("panel").show_inside(ui, |ui| panel(ui, estado.as_ref(), avance.as_ref(), error.as_ref(), true))
+            let mut v = egui::Visuals::dark();
+            v.panel_fill = egui::Color32::from_rgb(7, 8, 13);
+            v.window_fill = egui::Color32::from_rgb(17, 20, 28);
+            v.extreme_bg_color = egui::Color32::from_rgb(26, 30, 40);
+            v.override_text_color = Some(egui::Color32::from_rgb(163, 169, 184));
+            v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgba_unmultiplied(238, 240, 245, 20));
+            ui.ctx().set_visuals(v);
+            ocupado = if widget {
+                egui::Panel::bottom("panel")
+                    .show_inside(ui, |ui| panel(ui, estado.as_ref(), avance.as_ref(), error.as_ref(), true))
+                    .response.rect.height()
             } else {
                 egui::Panel::right("panel").default_size(320.0).show_inside(ui, |ui| {
-                    egui::ScrollArea::vertical().show(ui, |ui| panel(ui, estado.as_ref(), avance.as_ref(), error.as_ref(), false))
+                    egui::ScrollArea::vertical().show(ui, |ui| panel(ui, estado.as_ref(), avance.as_ref(), error.as_ref(), false));
                 })
+                .response.rect.width()
             };
-            ocupado = if widget { r.response.rect.height() } else { r.response.rect.width() };
         });
         let vp = fi.viewport;
         let px = (ocupado * dpr) as u32;
@@ -358,7 +379,7 @@ fn main() {
             camara.rotate_around_with_fixed_up(objetivo, 0.6, 0.0);
         }
         fi.screen()
-            .clear(ClearState::color_and_depth(0.118, 0.114, 0.184, 1.0, 1.0))
+            .clear(ClearState::color_and_depth(0.043, 0.051, 0.078, 1.0, 1.0))
             .render(&camara, &escena, &[&ambiente, &sol])
             .write(|| gui.render())
             .unwrap();
