@@ -105,11 +105,13 @@ def push_after(env, state, speeds, min_gain, log, crit="hm", dqn=None, args=None
         s = _value(base, crit, dqn, args)
         if s is not None and max_tilt is not None and tilt > max_tilt:
             s = None
-        scores.append((s, float(np.linalg.norm(_flb_cm(base, body) - pos0)), round(tilt, 2)))
+        fin = _flb_cm(base, body)
+        scores.append((s, float(np.linalg.norm(fin - pos0)), round(tilt, 2), [round(float(v), 2) for v in fin]))
     restore_state(env, snap)
-    ok = [(s - v0, i) for i, (s, _, _) in enumerate(scores) if s is not None]
+    ok = [(t[0] - v0, i) for i, t in enumerate(scores) if t[0] is not None]
     best = max(ok) if ok else None
-    entry = {"crit": crit, "v0": v0, "pruebas": scores, "elegido": None}
+    entry = {"crit": crit, "v0": v0, "pruebas": scores, "elegido": None, "inicio": [round(float(v), 2) for v in pos0],
+             "tries": [[list(d), v] for d, v in tries]}
     if best is not None and best[0] >= min_gain:
         i = best[1]
         _push(base, body, *tries[i])

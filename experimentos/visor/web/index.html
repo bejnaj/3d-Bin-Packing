@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IR-BPP en vivo</title>
+<style>
+  :root { --fondo:#1e1d2f; --panel:#28273d; --borde:#3b3a55; --texto:#e6e3f5; --tenue:#a6a3c0; --rosa:#f5c2e7; --verde:#a6e3a1; --rojo:#f38ba8; --amarillo:#f9e2af; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:15px/1.4 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--borde); }
+  header h1 { font-size:16px; margin:0; color:var(--rosa); }
+  header select { background:var(--panel); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:5px 8px; max-width:100%; }
+  .dato { color:var(--tenue); font-size:13px; }
+  .dato b { color:var(--texto); font-variant-numeric:tabular-nums; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 340px; gap:0; }
+  #vista { position:relative; height:calc(100vh - 56px); min-height:320px; }
+  #vista canvas { display:block; width:100%; height:100%; touch-action:none; }
+  #aviso { position:absolute; inset:auto 10px 10px 10px; color:var(--tenue); font-size:13px; pointer-events:none; }
+  aside { border-left:1px solid var(--borde); overflow:auto; height:calc(100vh - 56px); padding:12px 14px; }
+  h2 { font-size:14px; margin:14px 0 8px; color:var(--rosa); }
+  h2:first-child { margin-top:0; }
+  .tarea { background:var(--panel); border:1px solid var(--borde); border-radius:10px; padding:8px 10px; margin-bottom:8px; }
+  .tarea .fila { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+  .barra { height:6px; background:var(--borde); border-radius:4px; margin:6px 0 4px; overflow:hidden; }
+  .barra i { display:block; height:100%; background:var(--rosa); }
+  .estado { font-size:12px; padding:1px 7px; border-radius:20px; }
+  .active { background:#a6e3a133; color:var(--verde); } .inactive, .failed { background:#f38ba833; color:var(--rojo); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  th, td { text-align:right; padding:3px 4px; border-bottom:1px solid var(--borde); }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--tenue); font-weight:500; }
+  tr.elegido td { color:var(--rosa); font-weight:600; }
+  tr.descartado td { color:var(--tenue); text-decoration:line-through; }
+  .nota { color:var(--tenue); font-size:12px; margin-top:6px; }
+  @media (max-width: 820px) {
+    main { grid-template-columns: 1fr; }
+    #vista { height:58vh; }
+    aside { height:auto; border-left:none; border-top:1px solid var(--borde); }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>IR-BPP en vivo</h1>
+  <select id="caja" aria-label="Caja"></select>
+  <span class="dato">Paso <b id="paso">–</b></span>
+  <span class="dato">Utilización <b id="util">–</b></span>
+  <span class="dato">Actualizado <b id="hora">–</b></span>
+</header>
+<main>
+  <div id="vista"><div id="aviso">Esperando datos…</div></div>
+  <aside>
+    <h2>Avance de los experimentos</h2>
+    <div id="tareas"></div>
+    <div class="nota" id="sistema"></div>
+    <h2>Cálculo del paso</h2>
+    <div id="empuje"></div>
+    <div id="candidatos"></div>
+  </aside>
+</main>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
+
+const $ = (id) => document.getElementById(id);
+const vista = $("vista");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+vista.prepend(renderer.domElement);
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(0x1e1d2f);
+const camara = new THREE.PerspectiveCamera(40, 1, 0.5, 2000);
+camara.up.set(0, 0, 1);
+camara.position.set(70, -55, 60);
+const controles = new OrbitControls(camara, renderer.domElement);
+controles.target.set(16, 16, 10);
+controles.enableDamping = true;
+escena.add(new THREE.HemisphereLight(0xffffff, 0x444466, 1.6));
+const sol = new THREE.DirectionalLight(0xffffff, 1.4); sol.position.set(40, -30, 80); escena.add(sol);
+
+const grupoCaja = new THREE.Group(), grupoObjs = new THREE.Group(), grupoMarcas = new THREE.Group();
+escena.add(grupoCaja, grupoObjs, grupoMarcas);
+let dimCaja = null;
+function dibujarCaja(d) {
+  if (dimCaja && d.join() === dimCaja.join()) return;
+  dimCaja = d; grupoCaja.clear();
+  const g = new THREE.BoxGeometry(d[0], d[1], d[2]);
+  const borde = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0xf5c2e7 }));
+  borde.position.set(d[0] / 2, d[1] / 2, d[2] / 2); grupoCaja.add(borde);
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(d[0], d[1]), new THREE.MeshStandardMaterial({ color: 0x313048 }));
+  piso.position.set(d[0] / 2, d[1] / 2, -0.01); grupoCaja.add(piso);
+  controles.target.set(d[0] / 2, d[1] / 2, d[2] / 3);
+}
+
+const cargador = new OBJLoader(), mallas = new Map();
+function geometria(nombre) {
+  if (!mallas.has(nombre)) {
+    mallas.set(nombre, new Promise((ok) => cargador.load("mallas/" + nombre, (obj) => {
+      const geos = []; obj.traverse((m) => { if (m.isMesh) geos.push(m.geometry); });
+      const g = geos[0] || new THREE.BufferGeometry(); g.computeVertexNormals(); ok(g);
+    }, undefined, () => ok(new THREE.BufferGeometry()))));
+  }
+  return mallas.get(nombre);
+}
+function color(nombre) {
+  let h = 0; for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return new THREE.Color().setHSL((h % 360) / 360, 0.35, 0.68);
+}
+
+let ultimoEstado = "";
+async function dibujarEstado(e) {
+  dibujarCaja(e.contenedor);
+  const nuevos = await Promise.all(e.objetos.map(async (o) => {
+    const mat = new THREE.MeshStandardMaterial({ color: o.nuevo ? 0xf5c2e7 : color(o.malla), roughness: 0.7,
+      emissive: o.nuevo ? 0x553344 : 0x000000 });
+    const m = new THREE.Mesh(await geometria(o.malla), mat);
+    m.position.set(...o.pos); m.quaternion.set(...o.quat); return m;
+  }));
+  grupoObjs.clear(); nuevos.forEach((m) => grupoObjs.add(m));
+  grupoMarcas.clear();
+  (e.candidatos || []).forEach((c, i) => {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(i === 0 ? 0.7 : 0.45, 12, 8),
+      new THREE.MeshBasicMaterial({ color: i === 0 ? 0xf9e2af : 0x89b4fa, transparent: true, opacity: i === 0 ? 1 : 0.6 }));
+    s.position.set(c.x, c.y, c.z + 0.6); grupoMarcas.add(s);
+  });
+  const emp = e.empuje;
+  if (emp && emp.inicio && emp.pruebas) {
+    emp.pruebas.forEach((t, i) => {
+      if (!t[3]) return;
+      const a = new THREE.Vector3(...emp.inicio), b = new THREE.Vector3(...t[3]);
+      const elegido = emp.elegido === i, valido = t[0] !== null;
+      const col = elegido ? 0xf5c2e7 : valido ? 0xa6e3a1 : 0xf38ba8;
+      const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+      grupoMarcas.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col, transparent: !elegido, opacity: elegido ? 1 : 0.5 })));
+    });
+  }
+  $("paso").textContent = e.paso + (e.terminado ? " (terminada)" : "");
+  $("util").textContent = e.utilizacion.toFixed(1) + " %";
+  $("hora").textContent = e.hora.slice(11);
+  $("aviso").textContent = e.objetos.length + " objetos · caja " + e.caja + (e.corrida ? " · " + e.corrida : "");
+  tablaCalculo(e);
+}
+
+const DIRS = { "1,0": "+x", "-1,0": "−x", "0,1": "+y", "0,-1": "−y", "0,0": "–" };
+function tablaCalculo(e) {
+  const emp = e.empuje;
+  if (emp && emp.pruebas) {
+    const v0 = emp.v0 ?? emp.h0;
+    let h = "<table><tr><th>Empujón</th><th>Desliza</th><th>Inclina</th><th>Mejora</th></tr>";
+    emp.pruebas.forEach((t, i) => {
+      const tr = emp.tries ? emp.tries[i] : null;
+      const nom = tr ? (DIRS[tr[0].join()] || tr[0].join()) + " " + tr[1] + " cm/s" : "#" + i;
+      const cls = emp.elegido === i ? "elegido" : t[0] === null ? "descartado" : "";
+      const mejora = t[0] === null ? "–" : (t[0] - v0 >= 0 ? "+" : "") + (t[0] - v0).toFixed(3);
+      h += `<tr class="${cls}"><td>${nom}</td><td>${t[1].toFixed(1)} cm</td><td>${t[2] !== undefined ? t[2].toFixed(1) + "°" : "–"}</td><td>${mejora}</td></tr>`;
+    });
+    h += "</table><div class='nota'>" + (emp.elegido === null ? "No empujó: ningún empujón mejora lo suficiente." : "Empujó (en rosa). Tachados: sacan un objeto o lo inclinan demasiado.") + "</div>";
+    $("empuje").innerHTML = h;
+  } else $("empuje").innerHTML = "<div class='nota'>Sin empuje en este paso.</div>";
+  const c = e.candidatos || [];
+  if (c.length) {
+    let h = "<h2>Mejores lugares para el objeto que viene</h2><table><tr><th>#</th><th>Giro</th><th>x, y (cm)</th><th>Nota Q</th></tr>";
+    c.forEach((k, i) => { h += `<tr class="${i === 0 ? "elegido" : ""}"><td>${i + 1}</td><td>${k.giro * 45}°</td><td>${k.x.toFixed(0)}, ${k.y.toFixed(0)}</td><td>${k.q.toFixed(3)}</td></tr>`; });
+    $("candidatos").innerHTML = h + "</table><div class='nota'>En amarillo, el que elige IR-BPP.</div>";
+  } else $("candidatos").innerHTML = "";
+}
+
+async function pedir(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(r.status); return r.json(); }
+let seguir = true;
+$("caja").addEventListener("change", () => { seguir = $("caja").selectedIndex === 0; ultimoEstado = ""; actualizar(); });
+async function actualizar() {
+  try {
+    const lista = await pedir("api/cajas");
+    const sel = $("caja"), actual = sel.value;
+    const ops = ["<option value=''>Seguir la más reciente</option>"].concat(lista.map((c) => `<option>${c.nombre}</option>`)).join("");
+    if (sel.innerHTML !== ops) { sel.innerHTML = ops; sel.value = seguir ? "" : actual; }
+    const n = seguir || !sel.value ? (lista[0] && lista[0].nombre) : sel.value;
+    if (!n) return;
+    const e = await pedir("api/estado?n=" + encodeURIComponent(n));
+    const firma = n + e.hora + e.paso;
+    if (firma !== ultimoEstado) { ultimoEstado = firma; await dibujarEstado(e); }
+  } catch (err) { $("aviso").textContent = "Sin conexión con el servidor (" + err.message + ")"; }
+}
+async function avance() {
+  try {
+    const a = await pedir("api/avance");
+    $("tareas").innerHTML = a.tareas.map((t) => {
+      const pct = Math.min(100, 100 * (t.hecho || 0) / t.total);
+      const r = t.resultado ? `<div class="fila"><span>vs IR-BPP (${t.resultado.cajas} cajas)</span><span>${t.resultado.dif >= 0 ? "+" : ""}${t.resultado.dif}${t.resultado.ee !== null ? " ± " + t.resultado.ee : ""} · ${t.resultado.mejor}↑ ${t.resultado.peor}↓</span></div>` : "";
+      return `<div class="tarea"><div class="fila"><b>${t.nombre}</b><span class="estado ${t.estado}">${t.estado === "active" ? "corriendo" : t.estado}</span></div>
+        <div class="barra"><i style="width:${pct}%"></i></div>
+        <div class="fila"><span>${(t.hecho || 0).toLocaleString("es-CL")} / ${t.total.toLocaleString("es-CL")}</span><span>${pct.toFixed(0)} %</span></div>${r}</div>`;
+    }).join("");
+    $("sistema").textContent = `Memoria libre ${a.memoria_mb} MB · carga ${a.carga.toFixed(1)} · vigilante: ${a.vigilancia || "–"}`;
+  } catch (err) { $("sistema").textContent = "Sin datos de avance (" + err.message + ")"; }
+}
+
+function tamano() { const r = vista.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camara.aspect = r.width / r.height; camara.updateProjectionMatrix(); }
+addEventListener("resize", tamano); tamano();
+(function bucle() { controles.update(); renderer.render(escena, camara); requestAnimationFrame(bucle); })();
+actualizar(); avance();
+setInterval(actualizar, 2000); setInterval(avance, 10000);
+</script>
+</body>
+</html>

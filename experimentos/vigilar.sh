@@ -30,9 +30,21 @@ while IFS='|' read -r u patron maxmin; do
     edad=$(( (ahora - $(stat -c %Y "$ult")) / 60 ))
     (( edad > maxmin )) && avisar "$u-quieta" "$u sin avance hace $edad min (último archivo: $(basename "$ult"))"
   else
-    avisar "$u-sinarchivo" "$u: no hay archivos de avance ($patron)"
+    inicio=$(systemctl --user show "$u" -p ActiveEnterTimestamp --value 2>/dev/null)
+    viva=$(( (ahora - $(date -d "$inicio" +%s 2>/dev/null || echo "$ahora")) / 60 ))
+    (( viva > maxmin )) && avisar "$u-sinarchivo" "$u: sin archivos de avance tras $viva min ($patron)"
   fi
 done < "$LISTA"
+# Link público del túnel: si cambió (reinicio del túnel), guardarlo y avisar.
+if systemctl --user is-active -q visor-tunel 2>/dev/null; then
+  t0=$(systemctl --user show visor-tunel -p ActiveEnterTimestamp --value)
+  link=$(journalctl --user -u visor-tunel --since "$t0" --no-pager 2>/dev/null | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1)
+  if [ -n "$link" ] && [ "$link" != "$(cat resultados/live/link_publico.txt 2>/dev/null)" ]; then
+    echo "$link" > resultados/live/link_publico.txt
+    echo "$(date '+%d-%m %H:%M') link público nuevo: $link" >> "$LOG"
+    notify-send -a "Experimentos IR-BPP" "Visor: link público nuevo" "$link" 2>/dev/null
+  fi
+fi
 oom=$(journalctl --user --since "-6min" --no-pager 2>/dev/null | grep -E "oom-kill|systemd-oomd killed" | head -1)
 [ -n "$oom" ] && avisar "oom-$(echo "$oom" | md5sum | cut -c1-8)" "systemd-oomd mató procesos: ${oom##*: }"
 disp=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)

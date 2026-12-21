@@ -1,0 +1,11 @@
+[package]
+name = "irbpp-visor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+three-d = { version = "0.19.0", features = ["egui-gui"] }
+tobj = "4.0.5"
+ureq = "3.6.0"

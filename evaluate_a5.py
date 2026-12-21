@@ -94,6 +94,8 @@ def parse_a5_args():
                         help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
     parser.add_argument("--name", type=str, default=None, help="Nombre de la corrida (carpeta de resultados)")
     parser.add_argument("--a5-seed", type=int, default=0, help="Semilla para el muestreo de --value q")
+    parser.add_argument("--live", default="",
+                        help="Carpeta para el estado en vivo de los visores (p. ej. resultados/live); vacío = no escribir")
     parser.add_argument("--keep-physics", action="store_true",
                         help="No reiniciar PyBullet entre secuencias (comportamiento original de IR-BPP)")
     parser.add_argument("--perturb", type=float, default=0.0,
@@ -316,7 +318,24 @@ def main():
         face_log = []
         refine_log = [] if a5_args.refine_log else None
         push_log = []
+        live = None
+        if a5_args.live:
+            from a5.live import Live
+            from a5.lookahead import q_values as _live_q
+            live = Live(a5_args.live, "%s_caja%04d" % (name, seq))
+
+        def live_paso(terminado=False):
+            if live is None:
+                return
+            q = None
+            if not terminado:
+                st = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
+                q = _live_q(dqn, st, get_mask_from_state(st, args, args.bufferSize)).cpu().numpy()
+            live.escribir(env, seq, steps, terminado, q=q, empuje=push_log[-1] if push_log else None,
+                          extra={"corrida": name})
+
         while not done:
+            live_paso()
             if faces is not None:
                 t0 = time.perf_counter()
                 state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
@@ -382,6 +401,7 @@ def main():
             reward_sum += reward
             steps += 1
 
+        live_paso(terminado=True)
         ratio = env.unwrapped.get_ratio()
         if trial_log is not None:
             with gzip.open(os.path.join(trials_dir, "seq_{:04d}.pkl.gz".format(seq)), "wb") as f:
