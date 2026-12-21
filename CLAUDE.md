@@ -82,6 +82,7 @@ Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Sk
   `systemd-run --user --unit=NOMBRE --collect [-p MemoryMax=5G] ~/3d-Bin-Packing/experimentos/cola_X.sh`.
   Todas las colas guardan caja por caja: relanzarlas retoma donde quedaron (también tras apagar el PC).
 - **No matar el PID principal de una unidad:** systemd detiene toda la unidad y se pierden las cajas a medias. Detener con `systemctl --user stop NOMBRE`.
+- **Vigilancia:** `experimentos/vigilar.sh` corre cada 5 min (timer `vigilar`) y avisa con notificación si una unidad de `resultados/logs/vigilar_unidades.txt` se cae, deja de avanzar o falta memoria; registro en `resultados/logs/vigilancia.log`. Al lanzar una tarea, agregarla a esa lista; al terminar, quitarla. **Antes de informar un avance, comprobar que el proceso siga vivo** (el 21-12 el TSDF murió por OOM y se informó como si siguiera).
 - **Memoria:** General y ABC usan ~4 GB por proceso (nubes de 100 000 puntos, ya en float32); Kitchen ~1,6 GB. El ajuste de la red usa ~7,7 GB. systemd-oomd ya mató un ajuste una vez: a las colas secundarias ponerles `MemoryMax` y `OOMScoreAdjust=500`.
 - Python del proyecto: `~/miniconda3/envs/irbpp/bin/python` (Python 3.7, torch 1.13, pybullet 3.2.1).
 - Registros en `resultados/logs/`. Hay un widget de escritorio con el avance (`~/.local/share/progreso-widget/widget.py`, función `tareas()`); al lanzar una tarea nueva, agregarla ahí.
@@ -104,7 +105,7 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 | Red + 13 medidas en Kitchen (`--geoq-weights`) | Ninguna medida ayuda (mejor +0,14 ± 0,42) | Descartada |
 | Juntar la red de Kitchen con la de General (peso 0,25) | Sin física +0,66 ± 0,29; con física −0,07 ± 0,38 (160 cajas) | Descartada |
 | Ajuste B: 10 000 objetos más de entrenamiento con física | −0,58 ± 0,72 (60 cajas) | Descartado |
-| TSDF tipo SDF-Pack (`a5/sdf.py`, física rápida, 41–60) | SDF-Pack puro −4,8 (Kitchen), −9,0 (BlockOut); HM −15 y −24; junto a la red, entre −0,1 y +1,0 (ruido) | Faltan General y ABC |
+| TSDF tipo SDF-Pack (`a5/sdf.py`, física rápida, 41–60) | SDF-Pack puro −4,8 (Kitchen), −9,0 (BlockOut), −8,1 (General, 4 cajas); HM −15 y −24; junto a la red, entre −1,8 y +1,0 (ruido) | Descartado el 21-12 (ABC no se corrió) |
 | Empuje v1 (bajar el mapa de alturas) | −13,0 ± 5,1 en 4 cajas; empujaba en el 94 % de los pasos | Descartado |
 | Empuje v2 (nota Q del objeto siguiente + filtro de 10°) | Cajas 41 y 45: 38,1 / 34,7 vs 37,5 / 41,2 | En prueba (41–60, umbrales 0,02 y 0,05) |
 | Ajuste B v2: 60 000 objetos, física rápida, red cada 10 000 | — | En curso |
@@ -150,7 +151,6 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 ## 12. Pendientes
 
 - [ ] Empuje v2 en 41–60 (umbrales 0,02 y 0,05) y, si mejora, confirmarlo en 101–200.
-- [ ] TSDF en General y ABC.
 - [ ] Ajuste B v2: elegir la mejor red en 41–60 y confirmarla en 101–200.
 - [ ] Pestaña Experimentos y guía de seguimiento con los resultados del 19 y 21-12.
 - [x] Commit y push del código del 21-12. Desde el 21-12 se trabaja directo en `main` (la rama `arreglo-rutas-modelo` quedó igual a `main` y ya no se usa).
