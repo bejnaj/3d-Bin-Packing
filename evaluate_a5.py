@@ -84,7 +84,11 @@ def parse_a5_args():
     parser.add_argument("--push-speeds", default="",
                         help="Empujar tras colocar: velocidades a probar, p. ej. 2,6 (mundo x100: 1 = 1 cm/s; vacio = no empujar)")
     parser.add_argument("--push-min-gain", type=float, default=0.05,
-                        help="Con --push-speeds: bajada minima de la suma del mapa de alturas (m por celda de 1 cm2; 0,05 = 5 cm3)")
+                        help="Con --push-speeds: mejora minima frente a no empujar (hm: m por celda de 1 cm2, 0,05 = 5 cm3; q: nota Q)")
+    parser.add_argument("--push-crit", default="hm", choices=["hm", "q"],
+                        help="Con --push-speeds: hm = bajar el mapa de alturas (v1); q = mejor nota Q del objeto siguiente (v2)")
+    parser.add_argument("--push-max-tilt", type=float, default=None,
+                        help="Con --push-speeds: descartar empujones que inclinen algun objeto mas de estos grados (v2)")
     parser.add_argument("--episodes", type=int, default=20, help="Cuantas secuencias de prueba evaluar")
     parser.add_argument("--start-index", type=int, default=1,
                         help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
@@ -222,6 +226,8 @@ def main():
         "physics": a5_args.physics,
         "push_speeds": a5_args.push_speeds,
         "push_min_gain": a5_args.push_min_gain,
+        "push_crit": a5_args.push_crit,
+        "push_max_tilt": a5_args.push_max_tilt,
         "geo_weights": a5_args.geo_weights,
         "geoq_weights": a5_args.geoq_weights,
         "fix_clouds": a5_args.fix_clouds,
@@ -369,7 +375,8 @@ def main():
             else:
                 state, reward, done, _ = env.step(action)
             if push_speeds and not done:
-                state = push_after(env, state, push_speeds, a5_args.push_min_gain, push_log)
+                state = push_after(env, state, push_speeds, a5_args.push_min_gain, push_log,
+                                   crit=a5_args.push_crit, dqn=dqn, args=args, max_tilt=a5_args.push_max_tilt)
                 if os.environ.get("PUSH_VERBOSE"):
                     print("empuje", steps, json.dumps(push_log[-1]), flush=True)
             reward_sum += reward
