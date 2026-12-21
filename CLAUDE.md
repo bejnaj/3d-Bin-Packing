@@ -153,5 +153,5 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 - [ ] TSDF en General y ABC.
 - [ ] Ajuste B v2: elegir la mejor red en 41–60 y confirmarla en 101–200.
 - [ ] Pestaña Experimentos y guía de seguimiento con los resultados del 19 y 21-12.
-- [x] Commit y push del código del 21-12 (- [x] Commit y push del código del 21-12. Desde el 21-12 se trabaja directo en `main` (la rama `arreglo-rutas-modelo` quedó igual a `main` y ya no se usa).
+- [x] Commit y push del código del 21-12. Desde el 21-12 se trabaja directo en `main` (la rama `arreglo-rutas-modelo` quedó igual a `main` y ya no se usa).
 - [ ] Verificar las referencias marcadas en el borrador del paper.
