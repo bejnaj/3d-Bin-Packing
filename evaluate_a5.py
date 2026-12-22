@@ -94,6 +94,8 @@ def parse_a5_args():
                         help="Primera secuencia (1 = la misma con la que parte test() de IR-BPP)")
     parser.add_argument("--name", type=str, default=None, help="Nombre de la corrida (carpeta de resultados)")
     parser.add_argument("--a5-seed", type=int, default=0, help="Semilla para el muestreo de --value q")
+    parser.add_argument("--log-cierre", action="store_true",
+                        help="Guardar cierre_XXXX.pkl: mapa de alturas en cada paso y poses al cerrarse la caja (solo lee)")
     parser.add_argument("--live", default="",
                         help="Carpeta para el estado en vivo de los visores (p. ej. resultados/live); vacío = no escribir")
     parser.add_argument("--keep-physics", action="store_true",
@@ -332,12 +334,18 @@ def main():
             q = None
             if not terminado:
                 st = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
+                azar = np.random.get_state(), torch.get_rng_state()  # la red sortea puntos: mirar no debe cambiar la corrida
                 q = _live_q(dqn, st, get_mask_from_state(st, args, args.bufferSize)).cpu().numpy()
+                np.random.set_state(azar[0]); torch.set_rng_state(azar[1])
             live.escribir(env, seq, steps, terminado, q=q, empuje=push_log[-1] if push_log else None,
                           extra={"corrida": name})
 
+        cierre = {"secuencia": seq, "mapas": [], "ids": []} if a5_args.log_cierre else None
         while not done:
             live_paso()
+            if cierre is not None:
+                b = env.unwrapped
+                cierre["mapas"].append(b.space.heightmapC.copy()); cierre["ids"].append(int(b.next_item_ID))
             if faces is not None:
                 t0 = time.perf_counter()
                 state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
@@ -358,7 +366,15 @@ def main():
                     steps += 1
                     continue
                 if out is not None:
+                    if cierre is not None:
+                        cierre["rescate_caido"] = True
                     break
+                if cierre is not None:  # nada cabe: la caja se cierra en este paso
+                    b = env.unwrapped
+                    pos, orn = b.interface.getAllPositionAndOrientation(inner=False)
+                    cierre.update(poses=[np.array(v) for v in pos], quats=[np.array(v) for v in orn],
+                                  objetos=[int(b.item_vec[i, 0]) for i in range(b.item_idx)], util=float(b.get_ratio()),
+                                  trayectoria=[None if v is None else int(v) for v in b.item_creator.traj])
             state_t = torch.FloatTensor(state).reshape((1, -1)).to(args.device)
             mask = get_mask_from_state(state_t, args, args.bufferSize)
             t0 = time.perf_counter()
@@ -404,6 +420,10 @@ def main():
             steps += 1
 
         live_paso(terminado=True)
+        if cierre is not None:
+            import pickle
+            with open(os.path.join(out_dir, "cierre_{:04d}.pkl".format(seq)), "wb") as f:
+                pickle.dump(cierre, f)
         ratio = env.unwrapped.get_ratio()
         if trial_log is not None:
             with gzip.open(os.path.join(trials_dir, "seq_{:04d}.pkl.gz".format(seq)), "wb") as f:

@@ -254,20 +254,29 @@ fn panel(ui: &mut egui::Ui, e: Option<&Estado>, a: Option<&Avance>, error: Optio
     }
     ui.separator();
     if let Some(a) = a {
-        for t in &a.tareas {
+        // Primero lo que corre; en el widget caben pocas, así que las terminadas más antiguas se omiten.
+        let mut orden: Vec<&Tarea> = a.tareas.iter().filter(|t| t.estado == "active").collect();
+        orden.extend(a.tareas.iter().rev().filter(|t| t.estado != "active"));
+        if compacto {
+            orden.truncate(3);
+        }
+        for t in orden {
             let hecho = t.hecho.unwrap_or(0.0);
+            let lista = t.total > 0.0 && hecho >= t.total;
             let frac = if t.total > 0.0 { (hecho / t.total).clamp(0.0, 1.0) } else { 0.0 };
             let vivo = t.estado == "active";
             ui.horizontal(|ui| {
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
-                ui.painter().circle_filled(rect.center(), 4.0, if vivo { egui::Color32::from_rgb(76, 195, 138) } else { egui::Color32::from_rgb(229, 72, 77) });
+                ui.painter().circle_filled(rect.center(), 4.0, if vivo || lista { egui::Color32::from_rgb(76, 195, 138) } else { egui::Color32::from_rgb(229, 72, 77) });
                 ui.label(egui::RichText::new(&t.nombre).color(egui::Color32::from_rgb(238, 240, 245)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.small(format!("{} de {}", hecho as i64, t.total as i64));
                 });
             });
             ui.add(egui::ProgressBar::new(frac as f32).desired_height(4.0).fill(rosa));
-            if !vivo {
+            if lista {
+                ui.small(egui::RichText::new("Lista").color(egui::Color32::from_rgb(76, 195, 138)));
+            } else if !vivo {
                 ui.colored_label(egui::Color32::from_rgb(229, 72, 77), "Detenida");
             }
             if let Some(r) = &t.resultado {

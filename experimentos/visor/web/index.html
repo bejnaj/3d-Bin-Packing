@@ -182,8 +182,8 @@ async function avance() {
       const hecho = t.hecho || 0, pct = t.total ? Math.min(100, (100 * hecho) / t.total) : 0, vivo = t.estado === "active";
       const r = t.resultado;
       const res = r ? `<div class="res">${esc(firmado(r.dif, 2))}${r.ee !== null && r.ee !== undefined ? " ± " + esc(fmt(r.ee, 2)) : ""} puntos frente a IR-BPP en ${esc(r.cajas)} cajas · <span class="bien">${esc(r.mejor)} mejor${r.mejor === 1 ? "" : "es"}</span>, <span class="mal">${esc(r.peor)} peor${r.peor === 1 ? "" : "es"}</span></div>` : "";
-      return `<div class="tarea"><div class="fila"><span class="nombre"><span class="punto ${vivo ? "ok" : "mal"}" title="${vivo ? "corriendo" : esc(t.estado)}"></span>${esc(t.nombre)}</span><span class="cuenta num">${esc(fmt(hecho, 0))} de ${esc(fmt(t.total, 0))}</span></div>
-        <div class="barra"><i style="width:${pct.toFixed(1)}%"></i></div>${vivo ? "" : `<div class="res mal">${esc(t.estado === "inactive" ? "Detenida" : t.estado)}</div>`}${res}</div>`;
+      return `<div class="tarea"><div class="fila"><span class="nombre"><span class="punto ${vivo || (t.total && hecho >= t.total) ? "ok" : "mal"}" title="${vivo ? "corriendo" : esc(t.estado)}"></span>${esc(t.nombre)}</span><span class="cuenta num">${esc(fmt(hecho, 0))} de ${esc(fmt(t.total, 0))}</span></div>
+        <div class="barra"><i style="width:${pct.toFixed(1)}%"></i></div>${vivo ? "" : t.total && hecho >= t.total ? `<div class="res">Lista</div>` : `<div class="res mal">${esc(t.estado === "inactive" ? "Detenida" : t.estado)}</div>`}${res}</div>`;
     }).join("") || "<div class='nota'>Sin tareas</div>";
     $("sistema").textContent = `memoria libre ${fmt(a.memoria_mb, 0)} MB · carga ${fmt(a.carga, 1)} / 8 hilos`;
   } catch (err) { $("sistema").textContent = "Sin datos de avance"; }

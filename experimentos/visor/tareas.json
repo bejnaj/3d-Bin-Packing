@@ -1,18 +1,10 @@
 [
  {
-  "nombre": "Empuje v2 · umbral 0,02",
-  "unidad": "empuje-v2-dev",
+  "nombre": "Reacomodo · registrar cierres (41–100)",
+  "unidad": "cierres",
   "tipo": "cajas",
-  "dir": "empuje_v2_q02",
-  "total": 20,
-  "base": "E0_dev"
- },
- {
-  "nombre": "Empuje v2 · umbral 0,05",
-  "unidad": "empuje-v2-dev",
-  "tipo": "cajas",
-  "dir": "empuje_v2_q05",
-  "total": 20,
+  "dir": "cierres_dev",
+  "total": 60,
   "base": "E0_dev"
  }
 ]
