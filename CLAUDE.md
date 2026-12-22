@@ -111,7 +111,7 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 | Empuje v1 (bajar el mapa de alturas) | −13,0 ± 5,1 en 4 cajas; empujaba en el 94 % de los pasos | Descartado |
 | Empuje v2 (nota Q del objeto siguiente + filtro de 10°) | Cajas 41–60, física completa, con rescate: umbral 0,02 +0,43 ± 0,71 (10 mejor / 3 peor / 7 igual); umbral 0,05 −0,34 ± 0,98 (7 / 5 / 8) | No pasa la regla (≥ +1 y > 2 EE); sin diferencia clara |
 | Ajuste B v2: 60 000 objetos, física rápida, red cada 10 000 | Selección en 41–60 (física rápida): ninguna de las 6 redes supera a IR-BPP (la mejor, 20 000 objetos: −0,15 ± 0,85; la peor, 50 000: −4,55 ± 1,49). Confirmación en 101–200 (física completa, sin rescate): 38,81 vs 38,82, −0,01 ± 0,53 (31 mejor / 38 peor / 31 igual) | Descartado el 22-12 |
-| **Reacomodo dentro de la caja** (medición sin física, `experimentos/reacomodo/techo.py`) | Preliminar, 5 cajas (41–45): el objeto que cerraba la caja entra en 3 de 5; +1,02 ± 0,53 moviendo un objeto por vez y +2,00 ± 1,28 moviendo hasta dos. No revisa estabilidad | En curso (41–100) |
+| **Reacomodo dentro de la caja** (medición sin física, `experimentos/reacomodo/techo.py`) | 60 cajas (41–100): moviendo un objeto por vez, el que cerraba la caja entra en 31 de 60, +1,92 ± 0,33 (+1,68 ± 0,29 con un solo reacomodo por caja); moviendo hasta dos, 39 de 60, +2,78 ± 0,39. La «mudanza» sola sirve en 30 de las 31. No revisa estabilidad | Supera +1: programarlo con física |
 
 Hallazgos que conviene recordar:
 - En las cajas cerradas de Kitchen, 29,5 % del volumen queda en huecos tapados. La caja se cierra cuando llega un objeto grande que ya no cabe.
@@ -155,7 +155,8 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 
 - [x] Empuje v2 en 41–60 (umbrales 0,02 y 0,05): no pasa la regla.
 - [x] Se pasa al reacomodo dentro de la caja (22-12); el empuje v3 queda en pausa.
-- [ ] Reacomodo: medir el techo sin física. `evaluate_a5.py --log-cierre` guarda el estado al cerrarse cada caja (unidad `cierres`, corrida `cierres_dev`, 41–100) y `experimentos/reacomodo/techo.py cierres_dev` lo analiza (`PROF=2` permite mover dos objetos). Si el techo supera +1 con claridad, programar el método con física completa, empezando por la «mudanza» (cambiar un objeto de lugar una sola vez, sin lugar temporal). Regla: el objeto movido puede sobresalir en su lugar temporal, pero al final todo queda bajo los 30 cm.
+- [x] Reacomodo: medir el techo sin física (22-12: +1,92 ± 0,33, supera +1). `evaluate_a5.py --log-cierre` guarda el estado al cerrarse cada caja (unidad `cierres`, corrida `cierres_dev`, 41–100) y `experimentos/reacomodo/techo.py cierres_dev` lo analiza (`PROF=2` permite mover dos objetos). Si el techo supera +1 con claridad, programar el método con física completa, empezando por la «mudanza» (cambiar un objeto de lugar una sola vez, sin lugar temporal). Regla: el objeto movido puede sobresalir en su lugar temporal, pero al final todo queda bajo los 30 cm.
+- [ ] Reacomodo: programar la «mudanza» con física completa; probar en 41–60 y, si pasa la regla, confirmar en 101–200.
 - [x] Referencia `E0_101_200` (terminada el 22-12).
 - [x] Ajuste B v2: no pasa la regla (−0,01 ± 0,53 en 101–200).
 - [ ] Guía de seguimiento con los resultados del 19 al 22-12 (la pestaña Experimentos se puso al día el 22-12).
