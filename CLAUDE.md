@@ -1,6 +1,6 @@
 # Contexto del proyecto para Claude Code
 
-Resumen del proyecto al 21-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
+Resumen del proyecto al 22-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
 
 ## 1. Usuario y forma de trabajar
 
@@ -43,6 +43,7 @@ Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Sk
 | `experimentos/correr_tramos.sh` | Corre `evaluate_a5.py` por tramos en paralelo y retoma lo que falte |
 | `experimentos/comparar_dev.py` | Compara dos corridas caja por caja (media, error estándar, mejores/peores) |
 | `experimentos/geometria/` | Simulador sin física en C (`motor.c`), aprendizaje de pesos, barridos sin física o con física rápida (`aprender_q.py`, `barrido_*.py`) |
+| `experimentos/reacomodo/` | Medición del reacomodo sin física: `techo.py` (usa los `cierre_*.pkl` de `--log-cierre`) y `encaje.c` (compilar con `gcc -O3 -march=native -shared -fPIC -o encaje.so encaje.c -lm`) |
 | `experimentos/ajustar_red.py`, `ajuste_b*.sh` | Ajuste fino de la red de IR-BPP con física |
 | `experimentos/cola_*.sh` | Colas de experimentos para lanzar con systemd (sección 6) |
 | `tests/` | Pruebas: guardar/restaurar, rescate, grilla fina, caras, nubes, ajuste, rollouts |
@@ -71,7 +72,7 @@ Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Sk
   ```
 - **Cajas:** desarrollo en las **41–60** (o 41–100); confirmación en cajas nuevas, **101–200**. Las cajas ≥ 1001 o ≥ 5001 se usan para aprender pesos sin física y nunca para evaluar.
 - **Regla de éxito, fijada antes de ver resultados:** mejora de al menos **+1 punto** y más de **2 errores estándar**, caja por caja frente a IR-BPP en las mismas cajas. Lo que gana en desarrollo se confirma en 101–200.
-- **Referencias guardadas:** `E0_dev` (IR-BPP con rescate, física completa, cajas 41–100, `TRAMO=1`). Comparar solo corridas con el mismo `TRAMO`, porque cambia el azar de la red.
+- **Referencias guardadas:** `E0_101_200` (IR-BPP con rescate, física completa, 101–200, `TRAMO=1`: 38,82 ± 0,71 sin rescate y 39,15 ± 0,71 con rescate). También hay IR-BPP con física en 41–200 en `resultados/geometria/promedio_kitchen_fisica.json` (`k1`). Revisar ambas antes de repetir una referencia. `E0_dev` (IR-BPP con rescate, física completa, cajas 41–100, `TRAMO=1`). Comparar solo corridas con el mismo `TRAMO`, porque cambia el azar de la red.
 - **Ruido:** la física es caótica; una caja puede variar varios puntos. Para ver +1 punto hacen falta unas 100 cajas.
 - **Física:** `--physics full` (original) para resultados finales; `--physics fast` (LCP_SI, ~9× más rápida en Kitchen, +0,1 ± 0,9 puntos frente a la original) para explorar; `none` sin física. **En Kitchen, lo que gana sin física no se traslada a la física (ver sección 7): validar siempre con física.**
 - **Comparar:** `python experimentos/comparar_dev.py NOMBRE E0_dev`.
@@ -83,12 +84,12 @@ Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Sk
   Todas las colas guardan caja por caja: relanzarlas retoma donde quedaron (también tras apagar el PC).
 - **No matar el PID principal de una unidad:** systemd detiene toda la unidad y se pierden las cajas a medias. Detener con `systemctl --user stop NOMBRE`.
 - **Vigilancia:** `experimentos/vigilar.sh` corre cada 5 min (timer `vigilar`) y avisa con notificación si una unidad de `resultados/logs/vigilar_unidades.txt` se cae, deja de avanzar o falta memoria; registro en `resultados/logs/vigilancia.log`. Al lanzar una tarea, agregarla a esa lista; al terminar, quitarla. **Antes de informar un avance, comprobar que el proceso siga vivo** (el 21-12 el TSDF murió por OOM y se informó como si siguiera).
-- **Visor en vivo:** `--live resultados/live` en `evaluate_a5.py` escribe un JSON por paso (poses, candidatos con nota Q, empujones probados) y exporta las mallas una vez (`a5/live.py`). `experimentos/visor/servidor.py` (servicio de usuario `visor-web`, puerto 8765) sirve la página web (`experimentos/visor/web/index.html`, three.js) y `/api/avance` (lee `experimentos/visor/tareas.json`: al lanzar una tarea, agregarla ahí). En la casa: http://192.168.1.87:8765 (ufw abierto solo a 192.168.1.0/24). Fuera: túnel público de Cloudflare (servicio `visor-tunel`); el link cambia si el túnel se reinicia y queda en `resultados/live/link_publico.txt` (el vigilante lo actualiza y avisa). App de escritorio en Rust en `experimentos/visor/app` (`cargo build --release`). En Hyprland arranca sola en modo `--widget` dentro del escritorio especial «visor» y **Super + I** la muestra o la esconde (`~/.config/hypr/config/visor_irbpp.lua`). Página para claude.ai escrita pero NO publicada (`experimentos/visor/claude/`, usuario pidió no hacerla por ahora).
+- **Visor en vivo:** desde el 22-12 `correr_tramos.sh` lo activa solo en uno de los procesos (`LIVE=0` lo apaga); no cambia los resultados (3 cajas idénticas). `--live resultados/live` en `evaluate_a5.py` escribe un JSON por paso (poses, candidatos con nota Q, empujones probados) y exporta las mallas una vez (`a5/live.py`). `experimentos/visor/servidor.py` (servicio de usuario `visor-web`, puerto 8765) sirve la página web (`experimentos/visor/web/index.html`, three.js) y `/api/avance` (lee `experimentos/visor/tareas.json`: al lanzar una tarea, agregarla ahí). En la casa: http://192.168.1.87:8765 (ufw abierto solo a 192.168.1.0/24). Fuera: túnel público de Cloudflare (servicio `visor-tunel`); el link cambia si el túnel se reinicia y queda en `resultados/live/link_publico.txt` (el vigilante lo actualiza y avisa). App de escritorio en Rust en `experimentos/visor/app`, instalada con `instalar.sh` en `~/.local/bin/irbpp-visor` (aparece en el menú como «Visor IR-BPP»; repetir `instalar.sh` tras cambiarla). En Hyprland arranca sola en modo `--widget` dentro del escritorio especial «visor» y **Super + I** la muestra o la esconde (`~/.config/hypr/config/visor_irbpp.lua`). Página para claude.ai escrita pero NO publicada (`experimentos/visor/claude/`, usuario pidió no hacerla por ahora).
 - **Memoria:** General y ABC usan ~4 GB por proceso (nubes de 100 000 puntos, ya en float32); Kitchen ~1,6 GB. El ajuste de la red usa ~7,7 GB. systemd-oomd ya mató un ajuste una vez: a las colas secundarias ponerles `MemoryMax` y `OOMScoreAdjust=500`.
 - Python del proyecto: `~/miniconda3/envs/irbpp/bin/python` (Python 3.7, torch 1.13, pybullet 3.2.1).
-- Registros en `resultados/logs/`. Hay un widget de escritorio con el avance (`~/.local/share/progreso-widget/widget.py`, función `tareas()`); al lanzar una tarea nueva, agregarla ahí.
+- Registros en `resultados/logs/`. El widget de escritorio (`~/.local/share/progreso-widget/widget.py`) muestra la caja 3D en vivo y el avance; lee todo del servidor del visor, así que basta con editar `experimentos/visor/tareas.json`.
 
-## 7. Resultados hasta el 21-12
+## 7. Resultados hasta el 22-12
 
 Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2 %); en las cajas 41–60, 42,4 % con física original y 41,7 % con física rápida.
 
@@ -98,7 +99,7 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 | Simular hasta el final con futuros al azar (`--rollouts`) | Piloto: 0,00 ± 0,07 por decisión | Descartada |
 | Red + huecos tapados | −1,5 ± 0,9 | Descartada |
 | Promedio en 4 giros (`--rot-avg`) | −2,3 ± 1,0 | Descartada |
-| Rescate al final (`--rescue 32`) | Salva ~1 de 20 cajas, +0,4 ± 0,4 | Se conserva siempre |
+| Rescate al final (`--rescue 32`) | +0,33 en promedio en 101–200: agregó objetos en 10 de 100 cajas (en 41–60, +0,4 ± 0,4) | Se conserva siempre |
 | Ajuste fino de la pose (`--refine`), grilla de 1 cm (`--fine`) | +0,01 ± 0,53 (1–40) | Descartadas |
 | Elegir la cara de apoyo (`--faces`) | −1,0 a −1,3 | Descartada |
 | Corregir nubes de objetos cóncavos (`--fix-clouds`) | −0,4 ± 1,1 | Descartada |
@@ -108,8 +109,9 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 | Ajuste B: 10 000 objetos más de entrenamiento con física | −0,58 ± 0,72 (60 cajas) | Descartado |
 | TSDF tipo SDF-Pack (`a5/sdf.py`, física rápida, 41–60) | SDF-Pack puro −4,8 (Kitchen), −9,0 (BlockOut), −8,1 (General, 4 cajas); HM −15 y −24; junto a la red, entre −1,8 y +1,0 (ruido) | Descartado el 21-12 (ABC no se corrió) |
 | Empuje v1 (bajar el mapa de alturas) | −13,0 ± 5,1 en 4 cajas; empujaba en el 94 % de los pasos | Descartado |
-| Empuje v2 (nota Q del objeto siguiente + filtro de 10°) | Cajas 41 y 45: 38,1 / 34,7 vs 37,5 / 41,2 | En prueba (41–60, umbrales 0,02 y 0,05) |
-| Ajuste B v2: 60 000 objetos, física rápida, red cada 10 000 | — | En curso |
+| Empuje v2 (nota Q del objeto siguiente + filtro de 10°) | Cajas 41–60, física completa, con rescate: umbral 0,02 +0,43 ± 0,71 (10 mejor / 3 peor / 7 igual); umbral 0,05 −0,34 ± 0,98 (7 / 5 / 8) | No pasa la regla (≥ +1 y > 2 EE); sin diferencia clara |
+| Ajuste B v2: 60 000 objetos, física rápida, red cada 10 000 | Selección en 41–60 (física rápida): ninguna de las 6 redes supera a IR-BPP (la mejor, 20 000 objetos: −0,15 ± 0,85; la peor, 50 000: −4,55 ± 1,49). Confirmación en 101–200 (física completa, sin rescate): 38,81 vs 38,82, −0,01 ± 0,53 (31 mejor / 38 peor / 31 igual) | Descartado el 22-12 |
+| **Reacomodo dentro de la caja** (medición sin física, `experimentos/reacomodo/techo.py`) | Preliminar, 5 cajas (41–45): el objeto que cerraba la caja entra en 3 de 5; +1,02 ± 0,53 moviendo un objeto por vez y +2,00 ± 1,28 moviendo hasta dos. No revisa estabilidad | En curso (41–100) |
 
 Hallazgos que conviene recordar:
 - En las cajas cerradas de Kitchen, 29,5 % del volumen queda en huecos tapados. La caja se cierra cuando llega un objeto grande que ya no cabe.
@@ -151,8 +153,12 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 
 ## 12. Pendientes
 
-- [ ] Empuje v2 en 41–60 (umbrales 0,02 y 0,05) y, si mejora, confirmarlo en 101–200.
-- [ ] Ajuste B v2: elegir la mejor red en 41–60 y confirmarla en 101–200.
-- [ ] Pestaña Experimentos y guía de seguimiento con los resultados del 19 y 21-12.
+- [x] Empuje v2 en 41–60 (umbrales 0,02 y 0,05): no pasa la regla.
+- [x] Se pasa al reacomodo dentro de la caja (22-12); el empuje v3 queda en pausa.
+- [ ] Reacomodo: medir el techo sin física. `evaluate_a5.py --log-cierre` guarda el estado al cerrarse cada caja (unidad `cierres`, corrida `cierres_dev`, 41–100) y `experimentos/reacomodo/techo.py cierres_dev` lo analiza (`PROF=2` permite mover dos objetos). Si el techo supera +1 con claridad, programar el método con física completa, empezando por la «mudanza» (cambiar un objeto de lugar una sola vez, sin lugar temporal). Regla: el objeto movido puede sobresalir en su lugar temporal, pero al final todo queda bajo los 30 cm.
+- [x] Referencia `E0_101_200` (terminada el 22-12).
+- [x] Ajuste B v2: no pasa la regla (−0,01 ± 0,53 en 101–200).
+- [ ] Guía de seguimiento con los resultados del 19 al 22-12 (la pestaña Experimentos se puso al día el 22-12).
+- [ ] Pestaña Resumen (sección de Sergio) con el empuje v2, el ajuste B v2 y el reacomodo.
 - [x] Commit y push del código del 21-12. Desde el 21-12 se trabaja directo en `main` (la rama `arreglo-rutas-modelo` quedó igual a `main` y ya no se usa).
 - [ ] Verificar las referencias marcadas en el borrador del paper.
