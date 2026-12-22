@@ -115,7 +115,7 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 
 Hallazgos que conviene recordar:
 - En las cajas cerradas de Kitchen, 29,5 % del volumen queda en huecos tapados. La caja se cierra cuando llega un objeto grande que ya no cabe.
-- La física **ayuda** a IR-BPP: sin física 37,8 %, con física 42,4 % (+4,6 ± 1,4, las 20 cajas 41–60). Los objetos se asientan al caer.
+- La física **ayuda** a IR-BPP: sin física 37,8 %, con física 42,4 % (+4,6 ± 1,4 en las cajas 41–60: 14 mejores, 0 peores, 6 iguales). Los objetos se asientan al caer.
 - En 50 de 54 objetos cóncavos de Kitchen la nube de puntos es ~17 % más grande que la malla.
 
 ## 8. Ideas pendientes
@@ -159,6 +159,5 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 - [x] Referencia `E0_101_200` (terminada el 22-12).
 - [x] Ajuste B v2: no pasa la regla (−0,01 ± 0,53 en 101–200).
 - [ ] Guía de seguimiento con los resultados del 19 al 22-12 (la pestaña Experimentos se puso al día el 22-12).
-- [ ] Pestaña Resumen (sección de Sergio) con el empuje v2, el ajuste B v2 y el reacomodo.
 - [x] Commit y push del código del 21-12. Desde el 21-12 se trabaja directo en `main` (la rama `arreglo-rutas-modelo` quedó igual a `main` y ya no se usa).
 - [ ] Verificar las referencias marcadas en el borrador del paper.
