@@ -156,7 +156,8 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 - [x] Empuje v2 en 41–60 (umbrales 0,02 y 0,05): no pasa la regla.
 - [x] Se pasa al reacomodo dentro de la caja (22-12); el empuje v3 queda en pausa.
 - [x] Reacomodo: medir el techo sin física (22-12: +1,92 ± 0,33, supera +1). `evaluate_a5.py --log-cierre` guarda el estado al cerrarse cada caja (unidad `cierres`, corrida `cierres_dev`, 41–100) y `experimentos/reacomodo/techo.py cierres_dev` lo analiza (`PROF=2` permite mover dos objetos). Si el techo supera +1 con claridad, programar el método con física completa, empezando por la «mudanza» (cambiar un objeto de lugar una sola vez, sin lugar temporal). Regla: el objeto movido puede sobresalir en su lugar temporal, pero al final todo queda bajo los 30 cm.
-- [ ] Reacomodo: programar la «mudanza» con física completa; probar en 41–60 y, si pasa la regla, confirmar en 101–200.
+- [x] Reacomodo: programar la «mudanza» con física completa (`a5/rearrange.py`, `--rearrange 12` junto con `--rescue 32`). Solo actúa cuando la caja se cerraría; si falla, la caja se restaura.
+- [ ] Reacomodo: terminar la exploración en 41–60 partiendo de las cajas ya cerradas (`experimentos/reacomodo_dev.sh`, relanzable; resultados en `resultados/reac_dev_cierre`). Máximo 2 procesos: cada uno llega a 3,6 GB. Parcial del 22-12: en las 10 primeras cajas solo mejora la 42 (+1,8). Revisar `cabe_solo_asentando` en `reacomodos_*.json` (si es cierto, el objeto cabría sin mover nada). Si pasa la regla, repetir desde cero sin `--desde-cierre` y confirmar en 101–200.
 - [x] Referencia `E0_101_200` (terminada el 22-12).
 - [x] Ajuste B v2: no pasa la regla (−0,01 ± 0,53 en 101–200).
 - [ ] Guía de seguimiento con los resultados del 19 al 22-12 (la pestaña Experimentos se puso al día el 22-12).

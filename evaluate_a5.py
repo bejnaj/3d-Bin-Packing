@@ -57,6 +57,9 @@ def parse_a5_args():
     parser.add_argument("--rescue", type=int, default=0,
                         help="Cuando IR-BPP cerraria la caja, buscar lugar con grilla de 1 cm y estos giros "
                              "(multiplo de 8, p. ej. 32; 0 = no usar)")
+    parser.add_argument("--rearrange", type=int, default=0,
+                        help="Con --rescue: si el objeto no cabe ni con el rescate, mover uno ya puesto a otro lugar "
+                             "(a5/rearrange.py), probando hasta estas opciones con la fisica (0 = no usar)")
     parser.add_argument("--fine", action="store_true",
                         help="La red elige tambien entre lugares de la grilla de 1 cm (con --k 1, sin --refine)")
     parser.add_argument("--faces", choices=["q", "low"], default=None,
@@ -96,6 +99,9 @@ def parse_a5_args():
     parser.add_argument("--a5-seed", type=int, default=0, help="Semilla para el muestreo de --value q")
     parser.add_argument("--log-cierre", action="store_true",
                         help="Guardar cierre_XXXX.pkl: mapa de alturas en cada paso y poses al cerrarse la caja (solo lee)")
+    parser.add_argument("--desde-cierre", default="",
+                        help="Partir de las cajas ya cerradas de esta corrida (resultados/X/t*/cierre_XXXX.pkl), para probar "
+                             "--rearrange sin repetir la caja. Aproximado: los objetos parten quietos. No es resultado final")
     parser.add_argument("--live", default="",
                         help="Carpeta para el estado en vivo de los visores (p. ej. resultados/live); vacío = no escribir")
     parser.add_argument("--keep-physics", action="store_true",
@@ -158,6 +164,7 @@ def main():
     from a5.refine import refine_step
     from a5.rescue import needs_rescue, try_rescue
     from a5.push import push_after
+    from a5.rearrange import try_rearrange
     from a5.rollout import choose_rollout
 
     registration_envs()
@@ -180,6 +187,8 @@ def main():
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
+    if a5_args.rearrange > 0 and a5_args.rescue <= 0:
+        raise SystemExit("--rearrange necesita --rescue.")
     if args.hierachical or args.bufferSize > 1:
         raise SystemExit("A5 solo esta implementado para el caso online (bufferSize 1).")
     if args.locmodel is None:
@@ -227,6 +236,8 @@ def main():
         "rollout_horizon": a5_args.rollout_horizon,
         "rollout_min_t": a5_args.rollout_min_t,
         "rescue": a5_args.rescue,
+        "rearrange": a5_args.rearrange,
+        "desde_cierre": a5_args.desde_cierre,
         "refine": a5_args.refine,
         "fine": a5_args.fine,
         "physics": a5_args.physics,
@@ -312,12 +323,16 @@ def main():
             base.interface.close()
             base.interface = None
         state = env.reset(index=seq)
+        if a5_args.desde_cierre:
+            from a5.rearrange import cargar_cierre
+            state = cargar_cierre(env, os.path.join(ROOT, "resultados", a5_args.desde_cierre), seq)
         perturb_state["pendiente"] = a5_args.perturb > 0
         done, reward_sum, steps = False, 0.0, 0
         stats = {}
         decision_times = []
         trial_log = [] if a5_args.log_trials else None
         rescues = []
+        rearranges = []
         fine_log = []
         face_log = []
         refine_log = [] if a5_args.refine_log else None
@@ -369,6 +384,13 @@ def main():
                     if cierre is not None:
                         cierre["rescate_caido"] = True
                     break
+                if a5_args.rearrange > 0:
+                    out = try_rearrange(env, dqn, args, a5_args.rescue, a5_args.rearrange, rearranges)
+                    if out is not None:
+                        state, reward, done, _ = out
+                        reward_sum += reward
+                        steps += 1
+                        continue
                 if cierre is not None:  # nada cabe: la caja se cierra en este paso
                     b = env.unwrapped
                     pos, orn = b.interface.getAllPositionAndOrientation(inner=False)
@@ -444,6 +466,9 @@ def main():
         if a5_args.rescue > 0:
             with open(os.path.join(out_dir, "rescates_{:04d}.json".format(seq)), "w") as f:
                 json.dump(rescues, f, indent=1)
+        if a5_args.rearrange > 0:
+            with open(os.path.join(out_dir, "reacomodos_{:04d}.json".format(seq)), "w") as f:
+                json.dump(rearranges, f, indent=1)
         rows.append({
             "secuencia": seq,
             "utilizacion": ratio,
@@ -458,6 +483,9 @@ def main():
             "rescatados": sum(r.get("adentro", False) for r in rescues),
             # Utilizacion con la que IR-BPP habria cerrado esta misma caja.
             "util_sin_rescate": rescues[0]["util_antes"] if rescues else ratio,
+            "reacomodos": sum(r["logrado"] for r in rearranges),
+            # Utilizacion de IR-BPP + rescate en esta misma caja.
+            "util_sin_reacomodo": rearranges[0]["util_antes"] if rearranges else ratio,
         })
         print("[{}/{}] secuencia {}  utilizacion {:.4f}  objetos {}  {:.3f} s/decision".format(
             ep + 1, a5_args.episodes, seq, ratio, steps, rows[-1]["seg_por_decision"]))

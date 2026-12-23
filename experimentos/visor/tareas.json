@@ -1,10 +1,10 @@
 [
  {
-  "nombre": "Reacomodo · registrar cierres (41–100)",
-  "unidad": "cierres",
+  "nombre": "Reacomodo con física · cajas ya cerradas (41–60)",
+  "unidad": "reac-dev",
   "tipo": "cajas",
-  "dir": "cierres_dev",
-  "total": 60,
+  "dir": "reac_dev_cierre",
+  "total": 20,
   "base": "E0_dev"
  }
 ]
