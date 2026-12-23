@@ -60,6 +60,10 @@ def parse_a5_args():
     parser.add_argument("--rearrange", type=int, default=0,
                         help="Con --rescue: si el objeto no cabe ni con el rescate, mover uno ya puesto a otro lugar "
                              "(a5/rearrange.py), probando hasta estas opciones con la fisica (0 = no usar)")
+    parser.add_argument("--solo-asentar", action="store_true",
+                        help="Control de --rearrange: en vez de mover un objeto, solo dejar asentar la caja y reintentar")
+    parser.add_argument("--asentar-primero", action="store_true",
+                        help="Con --rearrange: primero dejar asentar y reintentar; si no cabe, mover un objeto")
     parser.add_argument("--fine", action="store_true",
                         help="La red elige tambien entre lugares de la grilla de 1 cm (con --k 1, sin --refine)")
     parser.add_argument("--faces", choices=["q", "low"], default=None,
@@ -164,7 +168,7 @@ def main():
     from a5.refine import refine_step
     from a5.rescue import needs_rescue, try_rescue
     from a5.push import push_after
-    from a5.rearrange import try_rearrange
+    from a5.rearrange import try_rearrange, try_settle
     from a5.rollout import choose_rollout
 
     registration_envs()
@@ -187,6 +191,8 @@ def main():
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
+    if (a5_args.solo_asentar or a5_args.asentar_primero) and a5_args.rearrange <= 0:
+        raise SystemExit("--solo-asentar y --asentar-primero necesitan --rearrange.")
     if a5_args.rearrange > 0 and a5_args.rescue <= 0:
         raise SystemExit("--rearrange necesita --rescue.")
     if args.hierachical or args.bufferSize > 1:
@@ -237,6 +243,8 @@ def main():
         "rollout_min_t": a5_args.rollout_min_t,
         "rescue": a5_args.rescue,
         "rearrange": a5_args.rearrange,
+        "solo_asentar": a5_args.solo_asentar,
+        "asentar_primero": a5_args.asentar_primero,
         "desde_cierre": a5_args.desde_cierre,
         "refine": a5_args.refine,
         "fine": a5_args.fine,
@@ -385,7 +393,11 @@ def main():
                         cierre["rescate_caido"] = True
                     break
                 if a5_args.rearrange > 0:
-                    out = try_rearrange(env, dqn, args, a5_args.rescue, a5_args.rearrange, rearranges)
+                    out = None
+                    if a5_args.solo_asentar or a5_args.asentar_primero:
+                        out = try_settle(env, dqn, args, a5_args.rescue, rearranges)
+                    if out is None and not a5_args.solo_asentar:
+                        out = try_rearrange(env, dqn, args, a5_args.rescue, a5_args.rearrange, rearranges)
                     if out is not None:
                         state, reward, done, _ = out
                         reward_sum += reward

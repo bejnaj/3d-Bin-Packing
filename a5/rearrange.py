@@ -190,6 +190,37 @@ def _poner_B(env, dqn, args, n_rot):
     return env.step(int(q.argmax().item())), "red"
 
 
+def try_settle(env, dqn, args, n_rot, log):
+    """Control: solo deja asentar la caja y reintenta B, con las mismas condiciones que try_rearrange."""
+    base, t0 = _base_env(env), time.perf_counter()
+    techo = float(base.bin_dimension[2])
+    pr = {}
+    rec = {"objeto": int(base.next_item_ID), "paso": int(base.item_idx), "util_antes": float(base.get_ratio()),
+           "control": "solo asentar", "pruebas": [pr], "logrado": False}
+    log.append(rec)
+    antes, snap, res = _tapas(base), save_state(env), None
+    if not (_simular(base) and _inside(base.interface)):
+        pr["falla"] = "al asentar"
+    else:
+        base.space.shot_whole()
+        out, pr["B"] = _poner_B(env, dqn, args, n_rot)
+        if out is None:
+            pr["falla"] = "B no cabe"
+        elif out[2] or not out[3].get("Valid", True) or not _inside(base.interface):
+            pr["falla"] = "algo se sale con B"
+        elif max(t - max(techo, antes.get(b, 0.0)) for b, t in _tapas(base).items()) > TOL:
+            pr["falla"] = "pasa los 30 cm"
+        else:
+            res = out
+    if res is None:
+        restore_state(env, snap)
+    free_state(snap)
+    rec.update(logrado=res is not None, util_despues=float(base.get_ratio()), seg=round(time.perf_counter() - t0, 1))
+    if res is None:
+        base.next_item_vec[0] = base.next_item_ID
+    return res
+
+
 def try_rearrange(env, dqn, args, n_rot, max_tries, log):
     """Intenta meter el objeto que llega moviendo uno. Devuelve lo mismo que step(), o None (caja intacta)."""
     base, t0 = _base_env(env), time.perf_counter()
