@@ -1,6 +1,6 @@
 # Contexto del proyecto para Claude Code
 
-Resumen del proyecto al 22-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
+Resumen del proyecto al 23-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
 
 ## 1. Usuario y forma de trabajar
 
@@ -39,11 +39,11 @@ Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Sk
 |---|---|
 | `IR-BPP/` | Código oficial (https://github.com/alexfrom0815/IR-BPP, commit `0951c4c`, licencia MIT), sin cambios salvo quitar imágenes del README. Datasets en `IR-BPP/dataset/{kitchen,blockout,general,abc}` y modelos en `IR-BPP/models/<dataset>_online.pt` (no van al repositorio) |
 | `evaluate_a5.py` | Evaluación principal: IR-BPP con o sin cada técnica, en las mismas cajas. Guarda `resultados/<nombre>/episodios.csv` y `resumen.json`. Reinicia PyBullet en cada caja (`--keep-physics` conserva el comportamiento viejo) |
-| `a5/` | Técnicas: `lookahead.py` («probar antes de soltar» y guardar/restaurar estado), `rollout.py`, `rescue.py`, `refine.py`, `fine_candidates.py`, `faces.py`, `clouds.py`, `geometry.py` y `geoq.py` (pesos aprendidos), `local_physics.py`, `sdf.py` (TSDF tipo SDF-Pack), `push.py` (empuje) |
+| `a5/` | Técnicas: `lookahead.py` («probar antes de soltar» y guardar/restaurar estado), `rollout.py`, `rescue.py`, `refine.py`, `fine_candidates.py`, `faces.py`, `clouds.py`, `geometry.py` y `geoq.py` (pesos aprendidos), `local_physics.py`, `sdf.py` (TSDF tipo SDF-Pack), `push.py` (empuje), `rearrange.py` (reacomodo con física y su control de solo asentar) |
 | `experimentos/correr_tramos.sh` | Corre `evaluate_a5.py` por tramos en paralelo y retoma lo que falte |
 | `experimentos/comparar_dev.py` | Compara dos corridas caja por caja (media, error estándar, mejores/peores) |
 | `experimentos/geometria/` | Simulador sin física en C (`motor.c`), aprendizaje de pesos, barridos sin física o con física rápida (`aprender_q.py`, `barrido_*.py`) |
-| `experimentos/reacomodo/` | Medición del reacomodo sin física: `techo.py` (usa los `cierre_*.pkl` de `--log-cierre`) y `encaje.c` (compilar con `gcc -O3 -march=native -shared -fPIC -o encaje.so encaje.c -lm`) |
+| `experimentos/reacomodo/` | Medición del reacomodo sin física: `techo.py` (usa los `cierre_*.pkl` de `--log-cierre`) y `encaje.c` (compilar con `gcc -O3 -march=native -shared -fPIC -o encaje.so encaje.c -lm`). Comparaciones caja por caja: `comparar_control.py` (61–100) y `comparar_confirmacion.py` (101–200) |
 | `experimentos/ajustar_red.py`, `ajuste_b*.sh` | Ajuste fino de la red de IR-BPP con física |
 | `experimentos/cola_*.sh` | Colas de experimentos para lanzar con systemd (sección 6) |
 | `tests/` | Pruebas: guardar/restaurar, rescate, grilla fina, caras, nubes, ajuste, rollouts |
@@ -89,7 +89,7 @@ Mejorar **IR-BPP** (Zhao, Pan, Yu y Xu, 2023, *Learning Physically Realizable Sk
 - Python del proyecto: `~/miniconda3/envs/irbpp/bin/python` (Python 3.7, torch 1.13, pybullet 3.2.1).
 - Registros en `resultados/logs/`. El widget de escritorio (`~/.local/share/progreso-widget/widget.py`) muestra la caja 3D en vivo y el avance; lee todo del servidor del visor, así que basta con editar `experimentos/visor/tareas.json`.
 
-## 7. Resultados hasta el 22-12
+## 7. Resultados hasta el 23-12
 
 Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2 %); en las cajas 41–60, 42,4 % con física original y 41,7 % con física rápida.
 
@@ -111,17 +111,22 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 | Empuje v1 (bajar el mapa de alturas) | −13,0 ± 5,1 en 4 cajas; empujaba en el 94 % de los pasos | Descartado |
 | Empuje v2 (nota Q del objeto siguiente + filtro de 10°) | Cajas 41–60, física completa, con rescate: umbral 0,02 +0,43 ± 0,71 (10 mejor / 3 peor / 7 igual); umbral 0,05 −0,34 ± 0,98 (7 / 5 / 8) | No pasa la regla (≥ +1 y > 2 EE); sin diferencia clara |
 | Ajuste B v2: 60 000 objetos, física rápida, red cada 10 000 | Selección en 41–60 (física rápida): ninguna de las 6 redes supera a IR-BPP (la mejor, 20 000 objetos: −0,15 ± 0,85; la peor, 50 000: −4,55 ± 1,49). Confirmación en 101–200 (física completa, sin rescate): 38,81 vs 38,82, −0,01 ± 0,53 (31 mejor / 38 peor / 31 igual) | Descartado el 22-12 |
-| **Reacomodo dentro de la caja** (medición sin física, `experimentos/reacomodo/techo.py`) | 60 cajas (41–100): moviendo un objeto por vez, el que cerraba la caja entra en 31 de 60, +1,92 ± 0,33 (+1,68 ± 0,29 con un solo reacomodo por caja); moviendo hasta dos, 39 de 60, +2,78 ± 0,39. La «mudanza» sola sirve en 30 de las 31. No revisa estabilidad | Supera +1: programarlo con física |
+| **Reacomodo dentro de la caja** (medición sin física, `experimentos/reacomodo/techo.py`) | 60 cajas (41–100): moviendo un objeto por vez, el que cerraba la caja entra en 31 de 60, +1,92 ± 0,33 (+1,68 ± 0,29 con un solo reacomodo por caja); moviendo hasta dos, 39 de 60, +2,78 ± 0,39. La «mudanza» sola sirve en 30 de las 31. No revisa estabilidad | Supera +1: se programó con física |
+| **Reacomodo con física** (`--rearrange 12`), exploración desde cajas ya cerradas | Sobre IR-BPP + rescate: 41–60 +0,99 ± 0,41 (7 mejor / 0 peor / 13 igual); 61–100 +2,30 ± 0,57 (18 / 0 / 22; 42,0 % vs 39,7 %). Sobre solo asentar: 41–60 +0,30 ± 0,48; **61–100 +1,91 ± 0,51** (16 / 1 / 23); las 60 juntas +1,37 ± 0,39 | Cumple la regla en 61–100; **confirmación en 101–200 en curso** |
+| Solo asentar (`--solo-asentar`, control): antes de cerrar, dejar asentar la caja y reintentar | Sobre IR-BPP + rescate: 41–60 +0,68 ± 0,44; 61–100 +0,39 ± 0,21; las 60 juntas +0,49 ± 0,20 (7 / 0 / 53). Desde cero se repite en 44, 46 y 51 (+8,0, +7,2, +1,1) | No llega a +1 solo; es el primer paso del método y la base justa para medir el reacomodo |
 
 Hallazgos que conviene recordar:
 - En las cajas cerradas de Kitchen, 29,5 % del volumen queda en huecos tapados. La caja se cierra cuando llega un objeto grande que ya no cabe.
 - La física **ayuda** a IR-BPP: sin física 37,8 %, con física 42,4 % (+4,6 ± 1,4 en las cajas 41–60: 14 mejores, 0 peores, 6 iguales). Los objetos se asientan al caer.
+- A veces la caja se cierra antes de que los objetos terminen de acomodarse: con un poco más de simulación entra el que no cabía.
+- Restaurar una caja es exacto (error 0), pero al volver a asentarla los objetos quedan entre 0,2 y 1,6 cm distintos en cada repetición (cajas 42 y 88). Una caja suelta no prueba nada.
+- Límites del reacomodo que hay que reportar: se acepta la misma simulación que se probó (un robot tendría que repetir el movimiento) y el método tiene hasta 12 intentos contra 1 del control (24 de los 28 reacomodos logrados en 41–100 salieron al primero).
 - En 50 de 54 objetos cóncavos de Kitchen la nube de puntos es ~17 % más grande que la malla.
 
 ## 8. Ideas pendientes
 
 - **Empuje v3** (si la v2 muestra señal): velocidades 2, 5 y 8 cm/s en vez de 3 y 10 (a 10 cm/s el objeto se desliza hasta 7,5 cm e inclina algo en 1 de cada 4 o 5 pruebas), umbral alto, quizás 8 direcciones.
-- **Reacomodo dentro de la caja (respaldo fuerte si se descarta todo):** cuando el objeto no cabe, mover uno ya puesto y accesible a un lugar temporal encima de la pila (puede sobresalir mientras quede estable), colocar el nuevo y reubicar el movido dentro del límite; si no cabe, deshacer. Inspirado en PUN (Song et al., CoRL 2023) y en el reacomodo estable de arXiv 2507.09123, que solo usan cajas. Primer paso: medir el techo sin física en los cierres de `E0_dev`.
+- **Reacomodo dentro de la caja (idea en curso, ver sección 12):** cuando el objeto no cabe, dejar asentar la caja y, si no basta, mover uno ya puesto y accesible a otro lugar y colocar el nuevo. Inspirado en PUN (Song et al., CoRL 2023) y en el reacomodo estable de arXiv 2507.09123, que solo usan cajas. Sin probar: usar un lugar temporal encima de la pila, mover dos objetos (sin física, +2,78 frente a +1,92) y los otros datasets.
 - **Medida de cabida para objetos grandes** (tipo MACS / Sum-of-Squares) junto a la nota de la red.
 - Diagnóstico: cuándo se perdió el último lugar donde cabía el objeto que cerró la caja.
 
@@ -157,7 +162,9 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 - [x] Se pasa al reacomodo dentro de la caja (22-12); el empuje v3 queda en pausa.
 - [x] Reacomodo: medir el techo sin física (22-12: +1,92 ± 0,33, supera +1). `evaluate_a5.py --log-cierre` guarda el estado al cerrarse cada caja (unidad `cierres`, corrida `cierres_dev`, 41–100) y `experimentos/reacomodo/techo.py cierres_dev` lo analiza (`PROF=2` permite mover dos objetos). Si el techo supera +1 con claridad, programar el método con física completa, empezando por la «mudanza» (cambiar un objeto de lugar una sola vez, sin lugar temporal). Regla: el objeto movido puede sobresalir en su lugar temporal, pero al final todo queda bajo los 30 cm.
 - [x] Reacomodo: programar la «mudanza» con física completa (`a5/rearrange.py`, `--rearrange 12` junto con `--rescue 32`). Solo actúa cuando la caja se cerraría; si falla, la caja se restaura.
-- [ ] Reacomodo: terminar la exploración en 41–60 partiendo de las cajas ya cerradas (`experimentos/reacomodo_dev.sh`, relanzable; resultados en `resultados/reac_dev_cierre`). Máximo 2 procesos: cada uno llega a 3,6 GB. Parcial del 22-12: en las 10 primeras cajas solo mejora la 42 (+1,8). Revisar `cabe_solo_asentando` en `reacomodos_*.json` (si es cierto, el objeto cabría sin mover nada). Si pasa la regla, repetir desde cero sin `--desde-cierre` y confirmar en 101–200.
+- [x] Reacomodo: exploración con física en 41–100 desde las cajas ya cerradas (`reac_dev_cierre`; control en `reac_control_asentar`). Máximo 2 procesos: cada uno llega a 3,6 GB.
+- [ ] **Reacomodo: confirmación en 101–200, desde cero (lanzada el 23-12, unidad `reac-conf`).** Relanzar con el comando del encabezado de `experimentos/reacomodo_confirmar.sh`; salta las cajas terminadas. Método (`--asentar-primero`) en `reac_conf_metodo`, control (`--solo-asentar`) en `reac_conf_asentar`, referencia `E0_101_200`. Comparar con `python3 experimentos/reacomodo/comparar_confirmacion.py`. Regla: método − control ≥ +1 punto y > 2 errores estándar en las 100 cajas. **No cambiar `a5/rearrange.py` ni `evaluate_a5.py` mientras corre** (hashes en `resultados/logs/reac_conf_codigo.sha256`).
+- [ ] Si la confirmación pasa: probar el reacomodo en General, BlockOut y ABC.
 - [x] Referencia `E0_101_200` (terminada el 22-12).
 - [x] Ajuste B v2: no pasa la regla (−0,01 ± 0,53 en 101–200).
 - [ ] Guía de seguimiento con los resultados del 19 al 22-12 (la pestaña Experimentos se puso al día el 22-12).

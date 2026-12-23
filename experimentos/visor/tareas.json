@@ -1,10 +1,18 @@
 [
  {
-  "nombre": "Reacomodo con física · cajas ya cerradas (41–60)",
-  "unidad": "reac-dev",
+  "nombre": "Confirmación del reacomodo · método (101–200)",
+  "unidad": "reac-conf",
   "tipo": "cajas",
-  "dir": "reac_dev_cierre",
-  "total": 20,
-  "base": "E0_dev"
+  "dir": "reac_conf_metodo",
+  "total": 100,
+  "base": "E0_101_200"
+ },
+ {
+  "nombre": "Confirmación del reacomodo · solo asentar (101–200)",
+  "unidad": "reac-conf",
+  "tipo": "cajas",
+  "dir": "reac_conf_asentar",
+  "total": 100,
+  "base": "E0_101_200"
  }
 ]
