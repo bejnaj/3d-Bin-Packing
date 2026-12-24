@@ -67,11 +67,11 @@ experimentos/confirmar_blockout.sh       # corre y compara; log: resultados/logs
 - Todo guarda caja por caja: repetir el mismo comando retoma donde quedó y **salta lo ya terminado**. Para repetir de cero, usar otro nombre de corrida.
 - Comparar solo corridas con el mismo `TRAMO`, porque cambia el azar de la red.
 - **Qué hay en GitHub:** el código y los pesos y datos de BlockOut (`resultados/geometria/cem_blockout.fin` y `blockout.bin`). El resto de `resultados/`, con los CSV de las corridas, está solo en el PC de Sergio.
-- **Comprobado el 24-12:** las diferencias de la tabla 1 se recalcularon desde los CSV y coinciden. Además se repitió la caja 101 de BlockOut con el código actual y dio idéntica (77,67 %).
+- **Comprobado el 24-12:** las diferencias de la tabla 1 se recalcularon desde los CSV y coinciden. Además se repitió la caja 101 de cada conjunto con el código actual y dieron idénticas (BlockOut 77,67 %, Kitchen 45,44 %).
 
 ## 4. Plan
 
-1. **Terminar de dejarlo reproducible.** Corregir el `README.md`, que quedó en el 10–17 de diciembre, y decidir si se suben los CSV de las dos confirmaciones.
+1. **Terminar de dejarlo reproducible.** Decidir si se suben los CSV de las dos confirmaciones y probar los comandos en un clon nuevo.
 2. **Reacomodo en BlockOut.** Primero 41–60 con su control y una referencia nueva con rescate; si cumple la regla, 101–200. Probar también si se suma a los pesos aprendidos (hoy, al reacomodar, el objeto nuevo lo ubica la red y no los pesos).
 3. **Reacomodo en General y ABC.** Medir antes la memoria con un solo proceso (General ya se cayó por eso). Mismo método, control y regla, sin ajustes por conjunto.
 4. **Decidir según 2 y 3.** Si gana en los cuatro, ese es el método general. Si no, elegir entre mover dos objetos (sin física, posible +2,8 contra +1,9 con uno) o presentar un método por tipo de objeto.

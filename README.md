@@ -1,73 +1,90 @@
-# 3D Bin Packing: mejorar IR-BPP sin reentrenar
+# 3D Bin Packing: mejorar IR-BPP
 
-Repositorio de Sergio Codoceo (grupo G1, PUCV). Objetivo: subir la **utilización** de IR-BPP en el caso online, manteniendo menos de 1 s por objeto, **sin reentrenar** la política publicada.
+Repositorio de Sergio Codoceo (grupo G1, PUCV). Objetivo: subir la **utilización** (volumen de objetos / volumen del contenedor) de [IR-BPP](https://github.com/alexfrom0815/IR-BPP) (Zhao, Pan, Yu y Xu, 2023) al empacar **online** objetos irregulares, con física y viendo un solo objeto a la vez. Se parte de los modelos publicados por los autores, sin reentrenar desde cero.
+
+El detalle de lo probado, lo descartado y el plan está en **[ESTADO.md](ESTADO.md)**.
+
+## Resultados confirmados
+
+100 cajas nuevas (101–200), física original, comparadas caja por caja. Diferencia en puntos de utilización ± error estándar.
+
+| Conjunto | Método | IR-BPP | Con el método | Diferencia |
+|---|---|---|---|---|
+| BlockOut | Pesos aprendidos sin física: 13 medidas de la caja eligen el lugar, sin usar la red | 70,1 % | **72,4 %** | **+2,28 ± 0,53** |
+| Kitchen | Asentar + reacomodo: si un objeto no cabe, se deja asentar la caja y, si no basta, se mueve uno ya puesto | 39,2 % (con rescate) | **40,8 %** | **+1,68 ± 0,31** |
+
+- Son dos métodos distintos: todavía no hay uno que gane en todos los conjuntos. El reacomodo no se ha probado en BlockOut, General ni ABC.
+- El reacomodo es una **acción extra del robot** y se informa aparte de IR-BPP. Frente a solo dejar asentar la caja gana +1,35 ± 0,30.
+- «Rescate»: antes de cerrar la caja, se busca lugar con una grilla de 1 cm y 32 giros.
 
 ## Contenido
 
 | Ruta | Qué es |
 |---|---|
-| `IR-BPP/` | Copia del código oficial de IR-BPP (Zhao, Pan, Yu y Xu, 2023), sin cambios. Origen: https://github.com/alexfrom0815/IR-BPP, commit `0951c4c` (21-01-2026). Licencia MIT en `IR-BPP/LICENSE`. Se quitaron solo las imágenes del README. |
-| `a5/lookahead.py` | Idea A5, «probar antes de soltar»: simula los K mejores candidatos, puntúa el contenedor resultante y ejecuta el mejor. |
-| `evaluate_a5.py` | Evalúa IR-BPP con y sin A5 en las mismas secuencias de prueba y guarda los resultados. |
-| `tests/test_restore.py` | Prueba que guardar y restaurar el estado de PyBullet deja todo igual. No necesita datasets. |
-| `experimentos/protocolo.md` | Qué se compara, con qué datos y cuándo se considera que funcionó. |
+| `IR-BPP/` | Código oficial, commit `0951c4c`, licencia MIT (`IR-BPP/LICENSE`). Solo se quitaron las imágenes del README |
+| `evaluate_a5.py` | Evaluación principal: IR-BPP con o sin cada técnica, en las mismas cajas |
+| `a5/` | Las técnicas. Las que funcionaron: `geometry.py` (pesos aprendidos), `rearrange.py` (asentar y reacomodar) y `rescue.py` (rescate) |
+| `experimentos/` | Scripts para correr y comparar. `correr_tramos.sh` corre en paralelo y retoma lo que falte |
+| `experimentos/geometria/` | Simulador sin física en C y aprendizaje de los pesos |
+| `experimentos/visor/` | Visor 3D en vivo: página web y aplicación de escritorio |
+| `resultados/geometria/` | Pesos y datos de BlockOut. El resto de `resultados/` no se sube |
+| `tests/` | Pruebas. Salvo `test_restore.py`, la mayoría necesita Kitchen y su modelo |
+| `research_notes/`, `reports/` | Notas de lectura e informe de técnicas |
+| `CLAUDE.md` | Contexto completo del proyecto y convenciones |
 
-## Instalación (CachyOS / Linux)
+## Instalación (Linux)
+
+Hace falta conda y GCC. Para evaluar basta la CPU; la GPU solo se usó para seguir entrenando la red.
 
 ```bash
-nvidia-smi                      # debe mostrar la GPU
-conda create -n irbpp python==3.7.7
+conda create -n irbpp python=3.7.7 -y
 conda activate irbpp
 pip install -r IR-BPP/requirements.txt
-python -c "import torch; print(torch.cuda.is_available())"   # True
+python tests/test_restore.py        # no necesita datos ni modelos
 ```
 
-Si `rtree` falla al instalar: `sudo pacman -S spatialindex`.
+Si `rtree` falla al instalar en Arch o CachyOS: `sudo pacman -S spatialindex`.
 
-Datos y modelos (no se suben a git):
-- Datasets: enlace de Google Drive en `IR-BPP/README.md`. Descomprimir en `IR-BPP/dataset/<nombre>/` (con `shape_vhacd`, `pointCloud`, `id2shape.pt`, `test_sequence.pt`).
-- Modelos preentrenados: enlace de Google Drive en `IR-BPP/README.md`. Guardarlos, por ejemplo, en `IR-BPP/models/`.
+Los datos y modelos no se suben; los enlaces de Google Drive están en `IR-BPP/README.md`:
+- **Datos:** en `IR-BPP/dataset/<conjunto>/`, con `<conjunto>` = `kitchen`, `blockout`, `general` o `abc`.
+- **Modelos:** en `IR-BPP/models/<conjunto>_online.pt`.
 
 ## Uso
 
-Primero, la prueba de guardar/restaurar:
+Todo se corre desde la raíz del repositorio. Los scripts buscan Python en `~/miniconda3/envs/irbpp/bin/python`; para usar otro: `export PY=/ruta/a/python`.
 
 ```bash
-python tests/test_restore.py
+# IR-BPP original en 20 cajas de Kitchen, dos a la vez
+CUDA_VISIBLE_DEVICES= TRAMO=1 PARALELO=2 experimentos/correr_tramos.sh base 41 60 --k 1
+
+# Las mismas cajas con rescate, asentar y reacomodo
+CUDA_VISIBLE_DEVICES= TRAMO=1 PARALELO=2 experimentos/correr_tramos.sh metodo 41 60 \
+    --k 1 --rescue 32 --rearrange 12 --asentar-primero
+
+# Comparar caja por caja
+python experimentos/comparar_dev.py metodo base
 ```
 
-Luego, desde la raíz del repositorio (los argumentos de IR-BPP se pasan igual que en su `main.py`):
+Los resultados quedan en `resultados/<nombre>/t*/episodios.csv` y `resumen.json`. Repetir el mismo comando retoma donde quedó y salta las cajas terminadas. Para BlockOut, agregar `DATOS=blockout GIROS=4`.
 
-```bash
-# 1. IR-BPP original en 20 secuencias (comprobar que todo corre y medir tiempo)
-python evaluate_a5.py --k 1 --episodes 20 --dataset kitchen \
-    --locmodel IR-BPP/models/<modelo_kitchen>.pt --device 0 \
-    --samplePointsNum 1024 --selectedAction 500 --resolutionA 0.02 --resolutionH 0.01
+Los comandos exactos de las dos confirmaciones están en la sección 3 de [ESTADO.md](ESTADO.md).
 
-# 2. Sanidad: k=1 simulando y restaurando; debe dar la misma utilización que el paso 1
-python evaluate_a5.py --k 1 --force-trial --episodes 20 --dataset kitchen --locmodel ...
+| Opción de `evaluate_a5.py` | Qué hace |
+|---|---|
+| `--k 1` | IR-BPP decide como siempre |
+| `--rescue 32` | Rescate con 32 giros |
+| `--rearrange 12` | Mover un objeto ya puesto, con hasta 12 intentos. Requiere `--rescue` |
+| `--asentar-primero` / `--solo-asentar` | Asentar antes de mover / solo asentar (control) |
+| `--geo-weights` y `--geo-data` | Decidir con los pesos aprendidos |
+| `--physics full` / `fast` / `none` | Física original / rápida / sin física. Las dos últimas, solo para explorar |
 
-# 3. A5 con 5 candidatos y la regla del mapa de alturas
-python evaluate_a5.py --k 5 --value heightmap --episodes 200 --dataset kitchen --locmodel ...
-```
+Las demás opciones, incluidas las de ideas descartadas, están descritas en `evaluate_a5.py`.
 
-Opciones de A5:
+## Al comparar resultados
 
-| Opción | Valores | Qué hace |
-|---|---|---|
-| `--k` | 1, 3, 5, 10… | Candidatos que se prueban (1 = IR-BPP original) |
-| `--rank` | `q`, `height` | Elegir los K por el Q de la red, o por altura (baseline simple tipo HM) |
-| `--value` | `none`, `heightmap`, `q` | Puntaje del contenedor: solo recompensa; regla de altura y rugosidad; o promedio del mejor Q con objetos al azar |
-| `--beta` | número | Peso de la rugosidad en `heightmap` |
-| `--samples` | número | Objetos al azar para `--value q` |
-| `--force-trial` | — | Simula aunque k=1 (prueba de sanidad) |
-| `--episodes`, `--start-index` | números | Cuántas secuencias y desde cuál (1 = la misma con la que parte `test()` de IR-BPP) |
-
-Resultados: `resultados/<nombre>/episodios.csv` y `resumen.json` (utilización media, error estándar, segundos por decisión).
-
-## Notas importantes
-
-- **Simulación global:** los objetos ya puestos siguen moviéndose, salvo con `--only-simulate-current` (apagado por defecto). Según el paper de IR-BPP, la red se entrenó con los objetos ya puestos fijos.
-- **El README de IR-BPP dice `--data_name`, pero el código lee `--dataset`.** Usar `--dataset`.
-- **A5 no mira objetos futuros:** el entorno genera el siguiente objeto real dentro de `step()`, pero el puntaje nunca lo usa. La comparación con IR-BPP online es justa.
-- **Estado:** `a5/lookahead.py` y `evaluate_a5.py` todavía no se han ejecutado con IR-BPP real (faltaban los datasets). La lógica de guardar/restaurar se probó con un simulador falso; `tests/test_restore.py` la prueba con PyBullet real.
+- **Usar muchas cajas:** la física es caótica y una caja puede variar varios puntos. Para ver una mejora de 1 punto hacen falta unas 100.
+- **Usar el mismo `TRAMO`** en las dos corridas, porque cambia el azar de la red.
+- **Confirmar con la física original:** en Kitchen, una mejora sin física desapareció al agregarla.
+- **Cuidar la memoria:** el reacomodo llega a 3,6 GB por proceso en Kitchen; General y ABC usan cerca de 4 GB sin él.
+- **No se miran objetos futuros:** el entorno genera el siguiente objeto real dentro de `step()`, pero estas técnicas no lo usan para ubicar el actual.
+- El README de IR-BPP dice `--data_name`, pero el código lee `--dataset`.
