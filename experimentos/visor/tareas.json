@@ -1,18 +1,25 @@
 [
  {
-  "nombre": "Confirmación del reacomodo · método (101–200)",
-  "unidad": "reac-conf",
+  "nombre": "Reacomodo en BlockOut · IR-BPP + rescate (61–100)",
+  "unidad": "reac-blockout61",
   "tipo": "cajas",
-  "dir": "reac_conf_metodo",
-  "total": 100,
-  "base": "E0_101_200"
+  "dir": "blockout61_E0_rescate",
+  "total": 40
  },
  {
-  "nombre": "Confirmación del reacomodo · solo asentar (101–200)",
-  "unidad": "reac-conf",
+  "nombre": "Reacomodo en BlockOut · solo asentar (61–100)",
+  "unidad": "reac-blockout61",
   "tipo": "cajas",
-  "dir": "reac_conf_asentar",
-  "total": 100,
-  "base": "E0_101_200"
+  "dir": "blockout61_reac_asentar",
+  "total": 40,
+  "base": "blockout61_E0_rescate"
+ },
+ {
+  "nombre": "Reacomodo en BlockOut · método (61–100)",
+  "unidad": "reac-blockout61",
+  "tipo": "cajas",
+  "dir": "blockout61_reac_metodo",
+  "total": 40,
+  "base": "blockout61_E0_rescate"
  }
 ]
