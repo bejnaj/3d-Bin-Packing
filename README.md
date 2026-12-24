@@ -13,7 +13,7 @@ El detalle de lo probado, lo descartado y el plan está en **[ESTADO.md](ESTADO.
 | BlockOut | Pesos aprendidos sin física: 13 medidas de la caja eligen el lugar, sin usar la red | 70,1 % | **72,4 %** | **+2,28 ± 0,53** |
 | Kitchen | Asentar + reacomodo: si un objeto no cabe, se deja asentar la caja y, si no basta, se mueve uno ya puesto | 39,2 % (con rescate) | **40,8 %** | **+1,68 ± 0,31** |
 
-- Son dos métodos distintos: todavía no hay uno que gane en todos los conjuntos. El reacomodo no se ha probado en BlockOut, General ni ABC.
+- Son dos métodos distintos: todavía no hay uno que gane en todos los conjuntos. En BlockOut el reacomodo suma poco (+0,44 ± 0,16 en las cajas 61–100) y no pasa la regla de +1 punto; en General y ABC no se ha probado.
 - El reacomodo es una **acción extra del robot** y se informa aparte de IR-BPP. Frente a solo dejar asentar la caja gana +1,35 ± 0,30.
 - «Rescate»: antes de cerrar la caja, se busca lugar con una grilla de 1 cm y 32 giros.
 

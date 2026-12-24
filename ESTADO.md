@@ -2,7 +2,7 @@
 
 **24-12-2026 · Sergio Codoceo (G1, PUCV).** Meta: subir la utilización de IR-BPP en empaque online de objetos irregulares, con física, un solo objeto a la vista y un método que sirva para los 4 conjuntos de datos.
 
-**En una línea:** hay dos mejoras confirmadas con física original, una en BlockOut y otra en Kitchen, pero son métodos distintos. Todavía no hay un método único para todos los conjuntos.
+**En una línea:** hay dos mejoras confirmadas con física original, una en BlockOut y otra en Kitchen, pero son métodos distintos. El reacomodo se probó también en BlockOut y no llegó a +1 punto, así que todavía no hay un método único para todos los conjuntos.
 
 *Cómo leer los números: diferencia media en puntos de utilización ± error estándar (EE), caja por caja contra IR-BPP en las mismas cajas. Regla usual, fijada antes de ver resultados: al menos +1 punto y más de 2 EE. Se explora en las cajas 41–100 y se confirma en las 101–200.*
 
@@ -35,6 +35,7 @@
 | Juntar la red con la de General | Sin física +0,66 ± 0,29; **con física −0,07 ± 0,38** (160 cajas) |
 | Seguir entrenando la red: 10 000 / 60 000 objetos | −0,58 ± 0,72 / −0,01 ± 0,53 |
 | Campo de distancias (SDF-Pack), física rápida | Solo: −4,8 Kitchen, −9,0 BlockOut; con la red, a lo más +1,0 ± 1,2 |
+| **Reacomodo en BlockOut**, cajas 41–60 / 61–100 | +1,21 ± 0,62 (no llega a 2 EE; casi la mitad viene de una caja) / +0,44 ± 0,16 (menos de +1) |
 | Empujar tras colocar, v1 / v2 | −13,0 ± 5,1 (4 cajas) / +0,43 ± 0,71 (20 cajas; v3 en pausa) |
 
 **Lo aprendido**
@@ -72,9 +73,9 @@ experimentos/confirmar_blockout.sh       # corre y compara; log: resultados/logs
 ## 4. Plan
 
 1. **Terminar de dejarlo reproducible.** Decidir si se suben los CSV de las dos confirmaciones y probar los comandos en un clon nuevo.
-2. **Reacomodo en BlockOut.** Primero 41–60 con su control y una referencia nueva con rescate; si cumple la regla, 101–200. Probar también si se suma a los pesos aprendidos (hoy, al reacomodar, el objeto nuevo lo ubica la red y no los pesos).
-3. **Reacomodo en General y ABC.** Medir antes la memoria con un solo proceso (General ya se cayó por eso). Mismo método, control y regla, sin ajustes por conjunto.
-4. **Decidir según 2 y 3.** Si gana en los cuatro, ese es el método general. Si no, elegir entre mover dos objetos (sin física, posible +2,8 contra +1,9 con uno) o presentar un método por tipo de objeto.
+2. **Reacomodo en General.** Primero una caja, con un solo proceso, para medir memoria y tiempo (General ya se cayó por memoria). Después 41–60 con su referencia y control, sin ajustes por conjunto.
+3. **Reacomodo en ABC**, igual que en General.
+4. **Decidir según 2 y 3.** Si gana en General y ABC, presentarlo como método para objetos irregulares, con los pesos aprendidos para BlockOut. Si no, evaluar mover dos objetos (en Kitchen sin física, posible +2,8 contra +1,9 con uno).
 5. **Evaluación final y paper.** Congelar el método, correr la evaluación final y actualizar la guía del curso y el borrador, que tiene referencias por verificar.
 
 ## 5. Por definir (Sergio)
@@ -83,4 +84,4 @@ experimentos/confirmar_blockout.sh       # corre y compara; log: resultados/logs
 - Tamaño de la evaluación final: el plan original (E6) dice 2000 cajas por conjunto. Al ritmo medido en Kitchen, solo el método tomaría unos 5 días (estimado).
 - Si una acción extra del robot cuenta como mejora de IR-BPP. Sigue como pregunta abierta en el Google Doc.
 
-*Fuentes: `CLAUDE.md` y su historial, commits hasta `42d94a3`, Google Doc «G1 – Combinatoria» (Resumen, Bitácora y Experimentos · integrante 2), sesiones de Claude del 11 al 23-12 y los CSV de `resultados/`.*
+*Fuentes: `CLAUDE.md` y su historial, commits hasta `1ed527a`, Google Doc «G1 – Combinatoria» (Resumen, Bitácora y Experimentos · integrante 2), sesiones de Claude del 11 al 24-12 y los CSV de `resultados/`.*

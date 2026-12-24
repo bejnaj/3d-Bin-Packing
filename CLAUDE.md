@@ -1,6 +1,6 @@
 # Contexto del proyecto para Claude Code
 
-Resumen del proyecto al 23-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
+Resumen del proyecto al 24-12-2026. Léelo antes de trabajar en este repositorio. El detalle día a día está en la bitácora del Google Doc (sección 11).
 
 ## 1. Usuario y forma de trabajar
 
@@ -115,6 +115,8 @@ Referencia: IR-BPP en Kitchen 38,5 % (cajas 1–40, física original; paper 39,2
 | **Reacomodo con física** (`--rearrange 12`), exploración desde cajas ya cerradas | Sobre IR-BPP + rescate: 41–60 +0,99 ± 0,41 (7 mejor / 0 peor / 13 igual); 61–100 +2,30 ± 0,57 (18 / 0 / 22; 42,0 % vs 39,7 %). Sobre solo asentar: 41–60 +0,30 ± 0,48; **61–100 +1,91 ± 0,51** (16 / 1 / 23); las 60 juntas +1,37 ± 0,39 | Cumple la regla en 61–100; confirmado después en 101–200 |
 | **Asentar + reacomodo, confirmación** (`--rescue 32 --rearrange 12 --asentar-primero`, desde cero, física completa) | **Kitchen 101–200: 40,83 ± 0,70 %. Sobre solo asentar (39,48 %) +1,35 ± 0,30 (27 mejor / 0 peor / 73 igual); sobre IR-BPP + rescate (39,15 %) +1,68 ± 0,31 (35 / 0 / 65).** Solo asentar aporta +0,34 ± 0,13. Entraron 31 objetos moviendo otro, 23 al primer intento | **Funcionó: primera mejora confirmada en Kitchen con física.** Acción extra del robot, reportar aparte |
 | Solo asentar (`--solo-asentar`, control): antes de cerrar, dejar asentar la caja y reintentar | Sobre IR-BPP + rescate: 41–60 +0,68 ± 0,44; 61–100 +0,39 ± 0,21; las 60 juntas +0,49 ± 0,20 (7 / 0 / 53). Desde cero se repite en 44, 46 y 51 (+8,0, +7,2, +1,1) | No llega a +1 solo; es el primer paso del método y la base justa para medir el reacomodo |
+| **Reacomodo en BlockOut**, exploración 41–60 (24-12, desde cero, física completa, mismo método que en Kitchen) | Método 72,26 % vs 71,05 % de IR-BPP + rescate y del control: +1,21 ± 0,62 (5 mejor / 0 peor / 15 igual). Son 1,95 errores estándar; casi la mitad viene de la caja 41 (+11,5). Rescate y solo asentar no cambiaron ninguna caja. Entraron 6 objetos moviendo otro, en 26 intentos de reacomodo | No pasa la regla (> 2 EE) por poco |
+| **Reacomodo en BlockOut**, 61–100 (24-12, 40 cajas juzgadas solas, regla fijada antes) | Método 72,01 % vs 71,57 % del control y de IR-BPP + rescate: +0,44 ± 0,16 (7 mejor / 0 peor / 33 igual). Entraron 7 objetos moviendo otro, en 47 intentos; solo asentar no cambió ninguna caja; el rescate agregó objetos en 2 de 40 (+0,14 ± 0,10) | **No pasa: la ganancia es real pero chica (< +1).** No se confirma en 101–200 |
 
 Hallazgos que conviene recordar:
 - En las cajas cerradas de Kitchen, 29,5 % del volumen queda en huecos tapados. La caja se cierra cuando llega un objeto grande que ya no cabe.
@@ -165,7 +167,8 @@ Datasets y modelos: enlaces de Google Drive en `IR-BPP/README.md`.
 - [x] Reacomodo: programar la «mudanza» con física completa (`a5/rearrange.py`, `--rearrange 12` junto con `--rescue 32`). Solo actúa cuando la caja se cerraría; si falla, la caja se restaura.
 - [x] Reacomodo: exploración con física en 41–100 desde las cajas ya cerradas (`reac_dev_cierre`; control en `reac_control_asentar`). Máximo 2 procesos: cada uno llega a 3,6 GB.
 - [x] **Reacomodo: confirmado en 101–200, desde cero (23-12): +1,35 ± 0,30 sobre solo asentar.** Corridas `reac_conf_metodo` y `reac_conf_asentar`, referencia `E0_101_200`, commit `5cc794a`; comparar con `python3 experimentos/reacomodo/comparar_confirmacion.py`.
-- [ ] Probar el reacomodo en General, BlockOut y ABC (General y ABC usan más memoria: medirla antes de fijar los procesos).
+- [x] Reacomodo en BlockOut (24-12): no pasa la regla. 41–60 +1,21 ± 0,62 y 61–100 +0,44 ± 0,16 (`experimentos/reacomodo_blockout_dev.sh` y `reacomodo_blockout_61_100.sh`; corridas `blockout_*` y `blockout61_*`).
+- [ ] Probar el reacomodo en General y ABC (General y ABC usan más memoria: medirla antes de fijar los procesos).
 - [x] Referencia `E0_101_200` (terminada el 22-12).
 - [x] Ajuste B v2: no pasa la regla (−0,01 ± 0,53 en 101–200).
 - [ ] Guía de seguimiento con los resultados del 19 al 22-12 (la pestaña Experimentos se puso al día el 22-12).
